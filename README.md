@@ -20,6 +20,11 @@ Restoring photos, contacts, calendars and scheduling are next.
 - **Open:** restic repository format v2
   ([ADR 0002](docs/adr/0002-store-backups-in-the-restic-repository-format.md)).
 
+## For app developers
+
+Apps can add the Pvot Cloud SDK to have their data and sign-ins backed up:
+[pvot-oss.github.io/developer/cloud](https://pvot-oss.github.io/developer/cloud/).
+
 ## Build
 
 PvotLib is a git submodule ([ADR 0005](docs/adr/0005-consume-pvotlib-as-a-submodule.md)):
@@ -51,7 +56,7 @@ the SAF backend run with `./gradlew connectedDebugAndroidTest`.
 | `:repo` | the backup engine (pure JVM) |
 | `:storage` | the engine's backend on the Storage Access Framework |
 | `:sources` | what gets backed up (MediaStore today) |
-| `:sdk:api`, `:sdk:agent` | the open SDK other apps add (Apache-2.0); see [sdk/README.md](sdk/README.md) |
+| `:sdk:api`, `:sdk:agent` | the open SDK other apps add (Apache-2.0) |
 | `:sdk-host` | the provider side of the SDK in Pvot Cloud |
 | `samples/*` | apps that use each kind of SDK backup |
 
