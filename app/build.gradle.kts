@@ -44,6 +44,7 @@ dependencies {
     testImplementation(libs.assertk)
     testImplementation(libs.turbine)
     androidTestImplementation(project(":repo"))
+    androidTestImplementation(testFixtures(project(":repo")))
     androidTestImplementation(project(":storage"))
     androidTestImplementation(libs.androidx.test.runner)
     androidTestImplementation(libs.androidx.test.ext.junit)
