@@ -27,6 +27,7 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
+import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.prauga.pvot.coreui.PvotErrorContent
 import com.prauga.pvot.coreui.PvotLoadingContent
@@ -40,7 +41,6 @@ import com.prauga.pvot.designsystem.theme.PvotSpacing
 import org.prauga.cloud.R
 import org.prauga.cloud.core.model.BackupOverview
 import org.prauga.cloud.core.model.BackupSchedule
-import org.prauga.cloud.core.model.RunProgress
 import org.prauga.cloud.onboarding.OnboardingFlow
 
 @Composable
@@ -56,6 +56,10 @@ fun HomeScreen(
         rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) {
             viewModel.onEvent(HomeEvent.BackUpNow)
         }
+    LifecycleResumeEffect(viewModel) {
+        viewModel.onEvent(HomeEvent.RefreshAccounts)
+        onPauseOrDispose {}
+    }
     HomeContent(
         state = state,
         onRetry = { viewModel.onEvent(HomeEvent.Retry) },
@@ -89,8 +93,7 @@ private fun HomeContent(
             )
         is UiState.Success ->
             Overview(
-                overview = state.data.overview,
-                running = state.data.running,
+                data = state.data,
                 onSetUp = onSetUp,
                 onBackUpNow = onBackUpNow,
                 onOpenApps = onOpenApps,
@@ -102,18 +105,31 @@ private fun HomeContent(
 
 @Composable
 private fun Overview(
-    overview: BackupOverview,
-    running: RunProgress?,
+    data: HomeData,
     onSetUp: () -> Unit,
     onBackUpNow: () -> Unit,
     onOpenApps: () -> Unit,
     onAddAccount: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val overview = data.overview
+    val running = data.running
+    val accounts = data.accounts
     val setUp = overview.location != null && overview.recoveryPhraseSaved
     PvotScreen(modifier.fillMaxSize()) {
         item { Header(Modifier.fillMaxWidth()) }
-        item { AddAccountGroup(onAddAccount, Modifier.fillMaxWidth()) }
+        if (accounts.isEmpty()) {
+            item { AddAccountGroup(onAddAccount, Modifier.fillMaxWidth()) }
+        }
+        accounts.forEach { summary ->
+            item(key = summary.account.id) {
+                AccountCard(
+                    summary = summary,
+                    onClick = if (summary.needsSignIn) onAddAccount else null,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+            }
+        }
         item { StorageCard(overview, Modifier.fillMaxWidth()) }
         item { StatusCard(overview, running, Modifier.fillMaxWidth()) }
         if (!setUp) {

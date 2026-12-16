@@ -24,8 +24,15 @@ import org.junit.Before
 import org.junit.Test
 import org.prauga.cloud.core.data.BackupScheduler
 import org.prauga.cloud.core.data.BackupStatusRepository
+import org.prauga.cloud.core.data.CloudAccountRepository
 import org.prauga.cloud.core.model.BackupOverview
+import org.prauga.cloud.core.model.CloudAccount
+import org.prauga.cloud.core.model.CloudProvider
+import org.prauga.cloud.core.model.RefreshOutcome
 import org.prauga.cloud.core.model.RunProgress
+import org.prauga.cloud.core.model.SignInOutcome
+import org.prauga.cloud.core.model.SignInStart
+import org.prauga.cloud.core.model.SignOutOutcome
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class HomeViewModelTest {
@@ -44,7 +51,7 @@ class HomeViewModelTest {
         val overview = BackupOverview.notSetUp()
         val scheduler = Scheduler()
         val progress = RunProgress(files = 3, totalFiles = 10, bytes = 300, totalBytes = 1000)
-        val testSubject = HomeViewModel(Repository(flowOf(overview)), scheduler)
+        val testSubject = HomeViewModel(Repository(flowOf(overview)), scheduler, Accounts())
 
         testSubject.state.test {
             assertThat(awaitLoaded()).isEqualTo(UiState.Success(HomeData(overview, running = null)))
@@ -59,7 +66,8 @@ class HomeViewModelTest {
     @Test
     fun backUpNowAsksTheScheduler() {
         val scheduler = Scheduler()
-        val testSubject = HomeViewModel(Repository(flowOf(BackupOverview.notSetUp())), scheduler)
+        val testSubject =
+            HomeViewModel(Repository(flowOf(BackupOverview.notSetUp())), scheduler, Accounts())
 
         testSubject.onEvent(HomeEvent.BackUpNow)
 
@@ -69,10 +77,39 @@ class HomeViewModelTest {
     @Test
     fun failureShowsAnError() = runTest {
         val testSubject =
-            HomeViewModel(Repository(flow { error("storage unavailable") }), Scheduler())
+            HomeViewModel(
+                Repository(flow { error("storage unavailable") }),
+                Scheduler(),
+                Accounts(),
+            )
 
         testSubject.state.test {
             assertThat(awaitLoaded()).isInstanceOf<UiState.Error>()
+            cancelAndIgnoreRemainingEvents()
+        }
+    }
+
+    @Test
+    fun refreshAccounts_marksAccountsWhosePasswordWasRevoked() = runTest {
+        val overview = BackupOverview.notSetUp()
+        val accounts = Accounts(RefreshOutcome.SIGNED_OUT)
+        val testSubject = HomeViewModel(Repository(flowOf(overview)), Scheduler(), accounts)
+
+        testSubject.state.test {
+            assertThat(awaitLoaded())
+                .isEqualTo(
+                    UiState.Success(
+                        HomeData(overview, null, listOf(AccountSummary(ACCOUNT, false)))
+                    )
+                )
+
+            testSubject.onEvent(HomeEvent.RefreshAccounts)
+
+            assertThat(awaitItem())
+                .isEqualTo(
+                    UiState.Success(HomeData(overview, null, listOf(AccountSummary(ACCOUNT, true))))
+                )
+            assertThat(accounts.refreshed).isEqualTo(listOf(ACCOUNT.id))
             cancelAndIgnoreRemainingEvents()
         }
     }
@@ -85,6 +122,26 @@ class HomeViewModelTest {
 
     private class Repository(override val overview: Flow<BackupOverview>) : BackupStatusRepository
 
+    private class Accounts(private val outcome: RefreshOutcome = RefreshOutcome.UPDATED) :
+        CloudAccountRepository {
+        val refreshed = mutableListOf<String>()
+        override val accounts: Flow<List<CloudAccount>> =
+            flowOf(if (outcome == RefreshOutcome.UPDATED) emptyList() else listOf(ACCOUNT))
+
+        override suspend fun startSignIn(address: String) = SignInStart.NotSupported
+
+        override suspend fun finishSignIn(): SignInOutcome = SignInOutcome.Expired
+
+        override fun cancelSignIn() = Unit
+
+        override suspend fun refresh(accountId: String): RefreshOutcome {
+            refreshed += accountId
+            return outcome
+        }
+
+        override suspend fun signOut(accountId: String) = SignOutOutcome.REVOKED
+    }
+
     private class Scheduler : BackupScheduler {
         val progress = MutableStateFlow<RunProgress?>(null)
         var requests = 0
@@ -93,5 +150,18 @@ class HomeViewModelTest {
         override fun backUpNow() {
             requests++
         }
+    }
+
+    private companion object {
+        val ACCOUNT =
+            CloudAccount(
+                "id",
+                CloudProvider.NEXTCLOUD,
+                "https://murena.io/",
+                "jane",
+                "Jane",
+                null,
+                null,
+            )
     }
 }

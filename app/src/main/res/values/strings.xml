@@ -81,6 +81,10 @@
 
     <string name="home_cloud_account">Cloud account</string>
     <string name="home_cloud_account_add">Sign in</string>
+    <string name="home_account_open">Open account</string>
+    <string name="home_account_checking">Checking…</string>
+    <string name="home_account_used">%1$s used</string>
+    <string name="home_account_signed_out">Sign in again to see this account.</string>
 
     <string name="sign_in_title">Add a cloud account</string>
     <string name="sign_in_message">Sign in to see how much storage your cloud has left and what it keeps. Pvot Cloud works with Nextcloud, Murena Workspace, ownCloud and other servers.</string>
