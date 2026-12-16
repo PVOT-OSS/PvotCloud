@@ -15,6 +15,8 @@ class FakeDavServer : Dispatcher() {
     val failNext: MutableMap<String, Int> = ConcurrentHashMap()
     @Volatile var full = false
 
+    @Volatile var refuseInfinity = false
+
     override fun dispatch(request: RecordedRequest): MockResponse =
         rejected(request) ?: route(request)
 
@@ -44,7 +46,7 @@ class FakeDavServer : Dispatcher() {
                     ?: status(404)
             "HEAD" -> if (path in files) status(200) else status(404)
             "DELETE" -> if (files.remove(path) != null) status(204) else status(404)
-            "PROPFIND" -> propfind(path)
+            "PROPFIND" -> propfind(path, request.headers["Depth"])
             else -> status(405)
         }
     }
@@ -79,21 +81,39 @@ class FakeDavServer : Dispatcher() {
         }
     }
 
-    private fun propfind(path: String): MockResponse {
-        if (path !in folders) return status(404)
+    private fun propfind(path: String, depth: String?): MockResponse {
+        val infinite = depth == "infinity"
+        return when {
+            infinite && refuseInfinity -> status(403)
+            path !in folders -> status(404)
+            else -> listing(path, infinite)
+        }
+    }
+
+    private fun listing(path: String, infinite: Boolean): MockResponse {
+        fun below(candidate: String) =
+            candidate != path &&
+                candidate.startsWith(path) &&
+                (infinite || parentOf(candidate) == path)
         val children =
-            (folders
-                .filter { it != path && parentOf(it) == path }
-                .map { "<d:response><d:href>$it</d:href>$COLLECTION</d:response>" } +
-                files.keys
-                    .filter { parentOf(it) == path }
-                    .map { "<d:response><d:href>$it</d:href>$FILE</d:response>" })
+            folders.filter(::below).map {
+                "<d:response><d:href>$it</d:href>$COLLECTION</d:response>"
+            } +
+                files
+                    .filter { below(it.key) }
+                    .map { (href, data) ->
+                        "<d:response><d:href>$href</d:href>${file(data.size)}</d:response>"
+                    }
         val body =
             """<d:multistatus xmlns:d="DAV:"><d:response><d:href>$path</d:href>$COLLECTION</d:response>""" +
                 children.joinToString("") +
                 "</d:multistatus>"
         return MockResponse.Builder().code(207).body(body).build()
     }
+
+    private fun file(size: Int) =
+        "<d:propstat><d:prop><d:resourcetype/><d:getcontentlength>$size</d:getcontentlength></d:prop>" +
+            "<d:status>HTTP/1.1 200 OK</d:status></d:propstat>"
 
     private fun parentOf(path: String): String = path.trimEnd('/').substringBeforeLast('/') + "/"
 
@@ -102,7 +122,5 @@ class FakeDavServer : Dispatcher() {
     private companion object {
         const val COLLECTION =
             "<d:propstat><d:prop><d:resourcetype><d:collection/></d:resourcetype></d:prop><d:status>HTTP/1.1 200 OK</d:status></d:propstat>"
-        const val FILE =
-            "<d:propstat><d:prop><d:resourcetype/></d:prop><d:status>HTTP/1.1 200 OK</d:status></d:propstat>"
     }
 }

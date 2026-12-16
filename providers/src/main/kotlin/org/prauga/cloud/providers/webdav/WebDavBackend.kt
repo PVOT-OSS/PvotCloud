@@ -5,7 +5,6 @@ package org.prauga.cloud.providers.webdav
 
 import java.io.FileNotFoundException
 import java.io.IOException
-import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.atomic.AtomicLong
 import okhttp3.HttpUrl
 import okhttp3.MediaType.Companion.toMediaType
@@ -25,13 +24,13 @@ class WebDavBackend(
     pause: (Long) -> Unit = Thread::sleep,
 ) : Backend {
     private val caller = RetryingCaller(client, authorization, attempts, pause)
-    private val directories = ConcurrentHashMap.newKeySet<String>()
+    private val tree = DavTree(caller, root)
     private val counter = AtomicLong()
 
     override fun save(type: FileType, name: String, data: ByteArray) {
         val path = RepositoryLayout.path(type, name)
         val folder = path.substringBeforeLast('/', "")
-        ensureDirectory(folder)
+        tree.ensureDirectory(folder)
         val temp =
             (if (folder.isEmpty()) "" else "$folder/") +
                 "$TEMP_PREFIX${System.nanoTime()}-${counter.incrementAndGet()}"
@@ -75,17 +74,13 @@ class WebDavBackend(
         }
     }
 
-    override fun list(type: FileType): List<String> {
-        val directory = RepositoryLayout.directory(type)
-        val children = children(directory) ?: return emptyList()
-        val folders =
-            if (type == FileType.PACK)
-                children.filter { it.second }.map { "$directory/${it.first}" }
-            else listOf(directory)
-        val entries =
-            if (type == FileType.PACK) folders.flatMap { children(it).orEmpty() } else children
-        return entries.filter { !it.second && !it.first.startsWith(TEMP_PREFIX) }.map { it.first }
-    }
+    override fun list(type: FileType): List<String> =
+        tree
+            .walk(RepositoryLayout.directory(type))
+            .orEmpty()
+            .filter { !it.isFolder }
+            .map { it.path.substringAfterLast('/') }
+            .filterNot { it.startsWith(TEMP_PREFIX) }
 
     override fun delete(type: FileType, name: String) {
         val reply = caller.send(request(file(RepositoryLayout.path(type, name))).delete())
@@ -94,64 +89,18 @@ class WebDavBackend(
         }
     }
 
-    private fun children(path: String): List<Pair<String, Boolean>>? {
-        val url = folder(path)
-        val reply =
-            caller.send(
-                request(url)
-                    .header("Depth", "1")
-                    .method(
-                        "PROPFIND",
-                        propfindBody(listOf(DavProperty.RESOURCE_TYPE)).toRequestBody(XML),
-                    )
-            )
-        if (reply.code == HTTP_NOT_FOUND) return null
-        if (reply.code != HTTP_MULTI_STATUS)
-            throw IOException("listing failed with HTTP ${reply.code}")
-        val resources =
-            Multistatus.parse(reply.body.toString(Charsets.UTF_8))
-                ?: throw IOException("unreadable listing")
-        return resources
-            .filterNot { it.isAt(root, url) }
-            .mapNotNull { resource ->
-                root.resolve(resource.href)?.pathSegments?.lastOrNull(String::isNotEmpty)?.let {
-                    it to resource.isCollection
-                }
-            }
-    }
-
-    private fun ensureDirectory(path: String) {
-        val segments = path.split('/').filter(String::isNotEmpty)
-        for (depth in 0..segments.size) {
-            val prefix = segments.take(depth).joinToString("/")
-            if (prefix in directories) continue
-            val reply = caller.send(request(folder(prefix)).method("MKCOL", null))
-            if (reply.code !in SUCCESS && reply.code != HTTP_METHOD_NOT_ALLOWED) {
-                throw IOException("could not create $prefix: HTTP ${reply.code}")
-            }
-            directories += prefix
-        }
-    }
-
     private fun request(url: HttpUrl): Request.Builder = Request.Builder().url(url)
 
-    private fun file(path: String): HttpUrl = root.newBuilder().addPathSegments(path).build()
-
-    private fun folder(path: String): HttpUrl =
-        if (path.isEmpty()) root
-        else root.newBuilder().addPathSegments(path).addPathSegment("").build()
+    private fun file(path: String): HttpUrl = tree.file(path)
 
     private companion object {
         const val TEMP_PREFIX = ".tmp-"
         const val DEFAULT_ATTEMPTS = 4
         const val HTTP_OK = 200
-        const val HTTP_MULTI_STATUS = 207
         const val HTTP_NOT_FOUND = 404
-        const val HTTP_METHOD_NOT_ALLOWED = 405
         const val HTTP_PRECONDITION_FAILED = 412
         const val HTTP_INSUFFICIENT_STORAGE = 507
         val SUCCESS = 200..299
         val OCTET_STREAM = "application/octet-stream".toMediaType()
-        val XML = "application/xml; charset=utf-8".toMediaType()
     }
 }

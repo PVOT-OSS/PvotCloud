@@ -95,6 +95,15 @@ class WebDavBackendTest {
         backend().save(FileType.SNAPSHOT, NAME, byteArrayOf(9))
     }
 
+    @Test
+    fun list_onAServerThatRefusesDeepListings_walksFolderByFolder() {
+        val testSubject = backend()
+        testSubject.save(FileType.PACK, PACK, byteArrayOf(1))
+        dav.refuseInfinity = true
+
+        assertThat(testSubject.list(FileType.PACK)).containsExactlyInAnyOrder(PACK)
+    }
+
     @Test(expected = FileNotFoundException::class)
     fun load_ofAMissingFile_isNotFound() {
         backend().load(FileType.SNAPSHOT, NAME)
