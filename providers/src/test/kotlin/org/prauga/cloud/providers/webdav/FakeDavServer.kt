@@ -14,6 +14,7 @@ class FakeDavServer : Dispatcher() {
     val folders: MutableSet<String> = ConcurrentHashMap.newKeySet<String>().apply { add("/") }
     val failNext: MutableMap<String, Int> = ConcurrentHashMap()
     val mtimes: MutableMap<String, String> = ConcurrentHashMap()
+    val puts: MutableList<String> = java.util.Collections.synchronizedList(mutableListOf())
 
     @Volatile var full = false
 
@@ -66,6 +67,7 @@ class FakeDavServer : Dispatcher() {
             parentOf(path) !in folders -> status(409)
             else -> {
                 files[path] = request.body?.toByteArray() ?: ByteArray(0)
+                puts += path
                 request.headers["X-OC-Mtime"]?.let { mtimes[path] = it }
                 status(201)
             }

@@ -75,6 +75,25 @@ class WebDavFolderTest {
         assertArrayEquals(byteArrayOf(7), dav.files.getValue("/Photos/a.jpg"))
     }
 
+    @Test
+    fun upload_onAServerWithAtomicPuts_writesTheFinalNameDirectly() {
+        val testSubject =
+            WebDavFolder(
+                tls.client,
+                "Basic token",
+                tls.address.resolve("Photos/"),
+                atomicPut = true,
+                pause = {},
+            )
+
+        testSubject.upload("Camera/c.jpg", 1, Instant.EPOCH) {
+            ByteArrayInputStream(byteArrayOf(5))
+        }
+
+        assertThat(dav.puts).isEqualTo(listOf("/Photos/Camera/c.jpg"))
+        assertArrayEquals(byteArrayOf(5), dav.files.getValue("/Photos/Camera/c.jpg"))
+    }
+
     private fun folder() =
         WebDavFolder(tls.client, "Basic token", tls.address.resolve("Photos/"), pause = {})
 }

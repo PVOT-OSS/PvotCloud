@@ -59,7 +59,9 @@ class OcsAccountClient(
     override suspend fun filesFolder(folder: String): ProviderResult<RemoteFolder> =
         user().flatMap { user ->
             val id = user.id ?: return@flatMap ProviderResult.Failed(HTTP_OK)
-            ProviderResult.Success(WebDavFolder(client, authorization, files.folder(id, folder)))
+            ProviderResult.Success(
+                WebDavFolder(client, authorization, files.folder(id, folder), atomicPut = true)
+            )
         }
 
     override suspend fun backupBackend(folder: String): ProviderResult<Backend> =

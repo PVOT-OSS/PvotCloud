@@ -22,6 +22,7 @@ class WebDavFolder(
     client: OkHttpClient,
     authorization: String,
     root: HttpUrl,
+    private val atomicPut: Boolean = false,
     attempts: Int = DEFAULT_ATTEMPTS,
     pause: (Long) -> Unit = Thread::sleep,
 ) : RemoteFolder {
@@ -39,6 +40,10 @@ class WebDavFolder(
     override fun upload(path: String, length: Long, modified: Instant, open: () -> InputStream) {
         val folder = path.substringBeforeLast('/', "")
         tree.ensureDirectory(folder)
+        if (atomicPut) {
+            put(path, length, modified, open)
+            return
+        }
         val temp =
             (if (folder.isEmpty()) "" else "$folder/") +
                 "$TEMP_PREFIX${System.nanoTime()}-${counter.incrementAndGet()}"
