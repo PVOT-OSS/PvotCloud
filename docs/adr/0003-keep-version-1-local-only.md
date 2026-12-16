@@ -6,7 +6,7 @@ SPDX-License-Identifier: AGPL-3.0-or-later
 # ADR: Keep Version 1 Local Only
 
 - Issue: none
-- Status: **Proposed**
+- Status: **Superseded by 0008**
 - Date: 2026-11-27
 
 ## Context
