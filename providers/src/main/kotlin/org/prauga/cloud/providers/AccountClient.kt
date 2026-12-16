@@ -14,5 +14,7 @@ interface AccountClient {
 
     suspend fun backupBackend(folder: String): ProviderResult<Backend>
 
+    suspend fun filesFolder(folder: String): ProviderResult<RemoteFolder>
+
     suspend fun revoke(): ProviderResult<Unit>
 }

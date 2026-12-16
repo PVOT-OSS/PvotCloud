@@ -15,6 +15,7 @@ import org.prauga.cloud.providers.AccountClient
 import org.prauga.cloud.providers.AccountCredentials
 import org.prauga.cloud.providers.AccountProfile
 import org.prauga.cloud.providers.ProviderResult
+import org.prauga.cloud.providers.RemoteFolder
 import org.prauga.cloud.providers.ServiceSummary
 import org.prauga.cloud.providers.StorageItem
 import org.prauga.cloud.providers.fetch
@@ -24,6 +25,7 @@ import org.prauga.cloud.providers.webdav.DavProperty
 import org.prauga.cloud.providers.webdav.DavResource
 import org.prauga.cloud.providers.webdav.WebDav
 import org.prauga.cloud.providers.webdav.WebDavBackend
+import org.prauga.cloud.providers.webdav.WebDavFolder
 import org.prauga.cloud.repo.Backend
 
 class OcsAccountClient(
@@ -36,6 +38,7 @@ class OcsAccountClient(
         Credentials.basic(credentials.loginName, credentials.secret, Charsets.UTF_8)
 
     private val webDav = WebDav(client, authorization, dispatcher)
+    private val files = NextcloudFiles(credentials.server)
 
     override suspend fun profile(): ProviderResult<AccountProfile> = user().map { it.toProfile() }
 
@@ -53,28 +56,20 @@ class OcsAccountClient(
             )
         }
 
+    override suspend fun filesFolder(folder: String): ProviderResult<RemoteFolder> =
+        user().flatMap { user ->
+            val id = user.id ?: return@flatMap ProviderResult.Failed(HTTP_OK)
+            ProviderResult.Success(WebDavFolder(client, authorization, files.folder(id, folder)))
+        }
+
     override suspend fun backupBackend(folder: String): ProviderResult<Backend> =
         user().flatMap { user ->
             val id = user.id ?: return@flatMap ProviderResult.Failed(HTTP_OK)
-            ProviderResult.Success(
-                WebDavBackend(
-                    client,
-                    authorization,
-                    filesRoot(id).newBuilder().addPathSegment(folder).addPathSegment("").build(),
-                )
-            )
+            ProviderResult.Success(WebDavBackend(client, authorization, files.folder(id, folder)))
         }
 
-    private fun filesRoot(userId: String): HttpUrl =
-        credentials.server
-            .resolve("remote.php/dav/files")
-            .newBuilder()
-            .addPathSegment(userId)
-            .addPathSegment("")
-            .build()
-
     private suspend fun folderSizes(userId: String): ProviderResult<List<StorageItem>> {
-        val root = filesRoot(userId)
+        val root = files.root(userId)
         return webDav.propfind(root, 1, SIZE_PROPERTIES).map { listed ->
             listed.mapNotNull { it.toStorageItem(root) }
         }

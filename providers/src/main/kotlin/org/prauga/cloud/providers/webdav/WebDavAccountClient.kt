@@ -11,6 +11,7 @@ import org.prauga.cloud.providers.AccountClient
 import org.prauga.cloud.providers.AccountCredentials
 import org.prauga.cloud.providers.AccountProfile
 import org.prauga.cloud.providers.ProviderResult
+import org.prauga.cloud.providers.RemoteFolder
 import org.prauga.cloud.providers.ServiceSummary
 import org.prauga.cloud.providers.StorageItem
 import org.prauga.cloud.providers.StorageUsage
@@ -61,16 +62,16 @@ class WebDavAccountClient(
     override suspend fun services(): ProviderResult<List<ServiceSummary>> =
         ProviderResult.Success(emptyList())
 
+    override suspend fun filesFolder(folder: String): ProviderResult<RemoteFolder> =
+        ProviderResult.Success(WebDavFolder(client, authorization, child(folder)))
+
     override suspend fun backupBackend(folder: String): ProviderResult<Backend> =
-        ProviderResult.Success(
-            WebDavBackend(
-                client,
-                authorization,
-                root.newBuilder().addPathSegment(folder).addPathSegment("").build(),
-            )
-        )
+        ProviderResult.Success(WebDavBackend(client, authorization, child(folder)))
 
     override suspend fun revoke(): ProviderResult<Unit> = ProviderResult.Success(Unit)
+
+    private fun child(folder: String) =
+        root.newBuilder().addPathSegment(folder).addPathSegment("").build()
 
     private companion object {
         const val HTTP_MULTI_STATUS = 207
