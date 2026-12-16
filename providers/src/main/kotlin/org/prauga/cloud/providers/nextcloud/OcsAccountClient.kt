@@ -6,7 +6,6 @@ package org.prauga.cloud.providers.nextcloud
 import java.io.IOException
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
-import kotlinx.serialization.SerializationException
 import okhttp3.Credentials
 import okhttp3.HttpUrl
 import okhttp3.OkHttpClient
@@ -18,14 +17,14 @@ import org.prauga.cloud.providers.AccountProfile
 import org.prauga.cloud.providers.ProviderResult
 import org.prauga.cloud.providers.ServiceSummary
 import org.prauga.cloud.providers.StorageItem
-import org.prauga.cloud.providers.StorageUsage
 import org.prauga.cloud.providers.fetch
 import org.prauga.cloud.providers.flatMap
-import org.prauga.cloud.providers.lenientJson
 import org.prauga.cloud.providers.map
 import org.prauga.cloud.providers.webdav.DavProperty
 import org.prauga.cloud.providers.webdav.DavResource
 import org.prauga.cloud.providers.webdav.WebDav
+import org.prauga.cloud.providers.webdav.WebDavBackend
+import org.prauga.cloud.repo.Backend
 
 class OcsAccountClient(
     private val credentials: AccountCredentials,
@@ -54,14 +53,28 @@ class OcsAccountClient(
             )
         }
 
+    override suspend fun backupBackend(folder: String): ProviderResult<Backend> =
+        user().flatMap { user ->
+            val id = user.id ?: return@flatMap ProviderResult.Failed(HTTP_OK)
+            ProviderResult.Success(
+                WebDavBackend(
+                    client,
+                    authorization,
+                    filesRoot(id).newBuilder().addPathSegment(folder).addPathSegment("").build(),
+                )
+            )
+        }
+
+    private fun filesRoot(userId: String): HttpUrl =
+        credentials.server
+            .resolve("remote.php/dav/files")
+            .newBuilder()
+            .addPathSegment(userId)
+            .addPathSegment("")
+            .build()
+
     private suspend fun folderSizes(userId: String): ProviderResult<List<StorageItem>> {
-        val root =
-            credentials.server
-                .resolve("remote.php/dav/files")
-                .newBuilder()
-                .addPathSegment(userId)
-                .addPathSegment("")
-                .build()
+        val root = filesRoot(userId)
         return webDav.propfind(root, 1, SIZE_PROPERTIES).map { listed ->
             listed.mapNotNull { it.toStorageItem(root) }
         }
@@ -127,28 +140,6 @@ class OcsAccountClient(
         } catch (_: IOException) {
             ProviderResult.Unreachable
         }
-
-    private fun decodeUser(body: String): OcsUserJson? =
-        try {
-            lenientJson.decodeFromString<OcsEnvelope<OcsUserJson>>(body).ocs.data
-        } catch (_: SerializationException) {
-            null
-        } catch (_: IllegalArgumentException) {
-            null
-        }
-
-    private fun OcsUserJson.toProfile(): AccountProfile {
-        val limited = quota?.quota?.let { it >= 0 } ?: false
-        return AccountProfile(
-            displayName = displayname?.takeIf(String::isNotBlank),
-            email = email?.takeIf(String::isNotBlank),
-            storage =
-                StorageUsage(
-                    usedBytes = quota?.used ?: 0,
-                    totalBytes = quota?.total?.takeIf { limited },
-                ),
-        )
-    }
 
     private companion object {
         const val HTTP_OK = 200

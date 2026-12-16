@@ -16,18 +16,16 @@ import org.prauga.cloud.providers.StorageItem
 import org.prauga.cloud.providers.StorageUsage
 import org.prauga.cloud.providers.flatMap
 import org.prauga.cloud.providers.map
+import org.prauga.cloud.repo.Backend
 
 class WebDavAccountClient(
     private val credentials: AccountCredentials,
-    client: OkHttpClient,
+    private val client: OkHttpClient,
     dispatcher: CoroutineDispatcher = Dispatchers.IO,
 ) : AccountClient {
-    private val webDav =
-        WebDav(
-            client,
-            Credentials.basic(credentials.loginName, credentials.secret, Charsets.UTF_8),
-            dispatcher,
-        )
+    private val authorization =
+        Credentials.basic(credentials.loginName, credentials.secret, Charsets.UTF_8)
+    private val webDav = WebDav(client, authorization, dispatcher)
     private val root = credentials.server.url
 
     override suspend fun profile(): ProviderResult<AccountProfile> =
@@ -62,6 +60,15 @@ class WebDavAccountClient(
 
     override suspend fun services(): ProviderResult<List<ServiceSummary>> =
         ProviderResult.Success(emptyList())
+
+    override suspend fun backupBackend(folder: String): ProviderResult<Backend> =
+        ProviderResult.Success(
+            WebDavBackend(
+                client,
+                authorization,
+                root.newBuilder().addPathSegment(folder).addPathSegment("").build(),
+            )
+        )
 
     override suspend fun revoke(): ProviderResult<Unit> = ProviderResult.Success(Unit)
 

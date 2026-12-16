@@ -20,6 +20,7 @@ import org.prauga.cloud.providers.ProviderResult
 import org.prauga.cloud.providers.StorageItem
 import org.prauga.cloud.providers.StorageUsage
 import org.prauga.cloud.providers.TlsServer
+import org.prauga.cloud.repo.FileType
 
 class OcsAccountClientTest {
     private val tls = TlsServer()
@@ -128,6 +129,19 @@ class OcsAccountClientTest {
         tls.server.enqueue(MockResponse.Builder().code(401).build())
 
         assertThat(client().storageBreakdown()).isEqualTo(ProviderResult.SignedOut)
+    }
+
+    @Test
+    fun backupBackend_keepsTheRepositoryInTheUsersFiles() = runTest {
+        tls.server.enqueue(json(user(quota = "{\"used\":1}")))
+        tls.server.enqueue(MockResponse.Builder().code(404).build())
+
+        val backend = (client().backupBackend("Pvot Cloud") as ProviderResult.Success).value
+
+        assertThat(backend.exists(FileType.CONFIG, "config")).isEqualTo(false)
+        tls.server.takeRequest()
+        assertThat(tls.server.takeRequest().url.encodedPath)
+            .isEqualTo("/remote.php/dav/files/jane@murena.io/Pvot%20Cloud/config")
     }
 
     @Test
