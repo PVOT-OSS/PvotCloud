@@ -9,4 +9,6 @@ sealed interface HomeEvent {
     data object BackUpNow : HomeEvent
 
     data object RefreshAccounts : HomeEvent
+
+    data object Verify : HomeEvent
 }

@@ -48,6 +48,7 @@ class BackupSettingsDataSource @Inject constructor(private val dataStore: DataSt
                 includedApps =
                     preferences[INCLUDED_APPS].orEmpty().mapNotNull(::includedApp).toSet(),
                 appRecords = appRecords(preferences),
+                lastVerified = preferences.readLastVerified(),
             )
         }
 

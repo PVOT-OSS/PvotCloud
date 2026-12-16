@@ -3,6 +3,8 @@
 
 package org.prauga.cloud.core.model
 
+import java.time.Instant
+
 data class BackupSettings(
     val location: SavedLocation? = null,
     val categories: Set<BackupCategory> = BackupCategory.entries.toSet(),
@@ -11,4 +13,5 @@ data class BackupSettings(
     val counts: Map<BackupCategory, CategoryCount> = emptyMap(),
     val includedApps: Set<IncludedApp> = emptySet(),
     val appRecords: Map<String, AppRecord> = emptyMap(),
+    val lastVerified: Instant? = null,
 )

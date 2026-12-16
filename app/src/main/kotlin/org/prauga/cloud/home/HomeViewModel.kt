@@ -22,6 +22,7 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import org.prauga.cloud.core.data.BackupScheduler
 import org.prauga.cloud.core.data.BackupStatusRepository
+import org.prauga.cloud.core.data.BackupVerification
 import org.prauga.cloud.core.data.CloudAccountRepository
 import org.prauga.cloud.core.model.RefreshOutcome
 
@@ -32,7 +33,9 @@ constructor(
     private val repository: BackupStatusRepository,
     private val scheduler: BackupScheduler,
     private val accounts: CloudAccountRepository,
+    private val verification: BackupVerification,
 ) : ViewModel() {
+    private val verify = MutableStateFlow(VerifyState())
     private val attempt = MutableStateFlow(0)
     private val needsSignIn = MutableStateFlow(emptySet<String>())
 
@@ -40,15 +43,18 @@ constructor(
     val state: StateFlow<UiState<HomeData>> =
         attempt
             .flatMapLatest {
-                combine(repository.overview, scheduler.running, accounts.accounts, needsSignIn) {
-                        overview,
-                        running,
-                        signedIn,
-                        signedOut ->
+                combine(
+                        repository.overview,
+                        scheduler.running,
+                        accounts.accounts,
+                        needsSignIn,
+                        verify,
+                    ) { overview, running, signedIn, signedOut, verifying ->
                         HomeData(
                             overview,
                             running,
                             signedIn.map { AccountSummary(it, it.id in signedOut) },
+                            verifying,
                         )
                     }
                     .map<HomeData, UiState<HomeData>> { UiState.Success(it) }
@@ -70,7 +76,14 @@ constructor(
                             true
                 )
             HomeEvent.RefreshAccounts -> refreshAccounts()
+            HomeEvent.Verify -> verify()
         }
+    }
+
+    private fun verify() {
+        if (verify.value.running) return
+        verify.value = VerifyState(running = true)
+        viewModelScope.launch { verify.value = VerifyState(outcome = verification.verify()) }
     }
 
     private fun refreshAccounts() {

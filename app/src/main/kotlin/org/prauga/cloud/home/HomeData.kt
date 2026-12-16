@@ -10,4 +10,5 @@ data class HomeData(
     val overview: BackupOverview,
     val running: RunProgress?,
     val accounts: List<AccountSummary> = emptyList(),
+    val verify: VerifyState = VerifyState(),
 )

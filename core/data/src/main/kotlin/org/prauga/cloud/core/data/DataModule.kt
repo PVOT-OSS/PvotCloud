@@ -29,6 +29,8 @@ internal abstract class DataModule {
         repository: DefaultConnectedAppsRepository
     ): ConnectedAppsRepository
 
+    @Binds abstract fun backupVerification(verifier: BackupVerifier): BackupVerification
+
     @Binds
     abstract fun cloudAccountRepository(
         repository: DefaultCloudAccountRepository

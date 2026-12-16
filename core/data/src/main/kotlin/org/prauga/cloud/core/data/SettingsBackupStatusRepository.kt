@@ -36,6 +36,7 @@ class SettingsBackupStatusRepository @Inject constructor(dataSource: BackupSetti
                             },
                     recoveryPhraseSaved = settings.phraseConfirmed,
                     lastBackup = settings.lastBackup,
+                    lastVerified = settings.lastVerified,
                     connectedApps = settings.includedApps.size,
                 )
         }

@@ -24,6 +24,7 @@ import org.junit.Before
 import org.junit.Test
 import org.prauga.cloud.core.data.BackupScheduler
 import org.prauga.cloud.core.data.BackupStatusRepository
+import org.prauga.cloud.core.data.BackupVerification
 import org.prauga.cloud.core.data.CloudAccountRepository
 import org.prauga.cloud.core.model.BackupOverview
 import org.prauga.cloud.core.model.CloudAccount
@@ -34,6 +35,7 @@ import org.prauga.cloud.core.model.RunProgress
 import org.prauga.cloud.core.model.SignInOutcome
 import org.prauga.cloud.core.model.SignInStart
 import org.prauga.cloud.core.model.SignOutOutcome
+import org.prauga.cloud.core.model.VerifyOutcome
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class HomeViewModelTest {
@@ -52,7 +54,8 @@ class HomeViewModelTest {
         val overview = BackupOverview.notSetUp()
         val scheduler = Scheduler()
         val progress = RunProgress(files = 3, totalFiles = 10, bytes = 300, totalBytes = 1000)
-        val testSubject = HomeViewModel(Repository(flowOf(overview)), scheduler, Accounts())
+        val testSubject =
+            HomeViewModel(Repository(flowOf(overview)), scheduler, Accounts(), Verifier())
 
         testSubject.state.test {
             assertThat(awaitLoaded()).isEqualTo(UiState.Success(HomeData(overview, running = null)))
@@ -68,7 +71,12 @@ class HomeViewModelTest {
     fun backUpNowAsksTheScheduler() {
         val scheduler = Scheduler()
         val testSubject =
-            HomeViewModel(Repository(flowOf(BackupOverview.notSetUp())), scheduler, Accounts())
+            HomeViewModel(
+                Repository(flowOf(BackupOverview.notSetUp())),
+                scheduler,
+                Accounts(),
+                Verifier(),
+            )
 
         testSubject.onEvent(HomeEvent.BackUpNow)
 
@@ -82,6 +90,7 @@ class HomeViewModelTest {
                 Repository(flow { error("storage unavailable") }),
                 Scheduler(),
                 Accounts(),
+                Verifier(),
             )
 
         testSubject.state.test {
@@ -94,7 +103,8 @@ class HomeViewModelTest {
     fun refreshAccounts_marksAccountsWhosePasswordWasRevoked() = runTest {
         val overview = BackupOverview.notSetUp()
         val accounts = Accounts(RefreshOutcome.SIGNED_OUT)
-        val testSubject = HomeViewModel(Repository(flowOf(overview)), Scheduler(), accounts)
+        val testSubject =
+            HomeViewModel(Repository(flowOf(overview)), Scheduler(), accounts, Verifier())
 
         testSubject.state.test {
             assertThat(awaitLoaded())
@@ -112,6 +122,32 @@ class HomeViewModelTest {
                 )
             assertThat(accounts.refreshed).isEqualTo(listOf(ACCOUNT.id))
             cancelAndIgnoreRemainingEvents()
+        }
+    }
+
+    @Test
+    fun verify_runsTheCheckAndShowsItsOutcome() = runTest {
+        val overview = BackupOverview.notSetUp()
+        val verifier = Verifier(VerifyOutcome.PROBLEMS_FOUND)
+        val testSubject =
+            HomeViewModel(Repository(flowOf(overview)), Scheduler(), Accounts(), verifier)
+
+        testSubject.state.test {
+            awaitLoaded()
+
+            testSubject.onEvent(HomeEvent.Verify)
+
+            assertThat(expectMostRecentItem())
+                .isEqualTo(
+                    UiState.Success(
+                        HomeData(
+                            overview,
+                            null,
+                            verify = VerifyState(outcome = VerifyOutcome.PROBLEMS_FOUND),
+                        )
+                    )
+                )
+            assertThat(verifier.runs).isEqualTo(1)
         }
     }
 
@@ -148,6 +184,16 @@ class HomeViewModelTest {
         override suspend fun services(accountId: String) = CloudResult.Failed
 
         override suspend fun signOut(accountId: String) = SignOutOutcome.REVOKED
+    }
+
+    private class Verifier(private val outcome: VerifyOutcome = VerifyOutcome.VERIFIED) :
+        BackupVerification {
+        var runs = 0
+
+        override suspend fun verify(): VerifyOutcome {
+            runs++
+            return outcome
+        }
     }
 
     private class Scheduler : BackupScheduler {

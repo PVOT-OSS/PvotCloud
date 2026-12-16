@@ -18,6 +18,11 @@
     <string name="home_contents_saved">Saved in this backup</string>
     <string name="home_recovery_phrase">Recovery phrase</string>
     <string name="home_verify">Verify backup</string>
+    <string name="home_verify_running">Checking…</string>
+    <string name="home_verify_problems">Problems found</string>
+    <string name="home_verify_unreachable">Can\'t reach the backup</string>
+    <string name="home_verify_signed_out">Sign in again</string>
+    <string name="home_verify_wrong_phrase">Phrase doesn\'t match</string>
     <string name="home_encryption">Encryption</string>
     <string name="home_location">Backup location</string>
     <string name="home_schedule">Schedule</string>

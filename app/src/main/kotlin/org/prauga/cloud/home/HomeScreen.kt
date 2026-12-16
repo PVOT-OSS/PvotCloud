@@ -38,9 +38,11 @@ import com.prauga.pvot.designsystem.components.PvotTileGrid
 import com.prauga.pvot.designsystem.components.button.PvotButton
 import com.prauga.pvot.designsystem.components.list.PvotListGroup
 import com.prauga.pvot.designsystem.theme.PvotSpacing
+import java.time.Instant
 import org.prauga.cloud.R
 import org.prauga.cloud.core.model.BackupOverview
 import org.prauga.cloud.core.model.BackupSchedule
+import org.prauga.cloud.core.model.VerifyOutcome
 import org.prauga.cloud.onboarding.OnboardingFlow
 
 @Composable
@@ -66,6 +68,7 @@ fun HomeScreen(
         onRetry = { viewModel.onEvent(HomeEvent.Retry) },
         onSetUp = { settingUp = true },
         onBackUpNow = { askThenBackUp.launch(backupPermissions()) },
+        onVerify = { viewModel.onEvent(HomeEvent.Verify) },
         onOpenApps = onOpenApps,
         onAddAccount = onAddAccount,
         onOpenAccount = onOpenAccount,
@@ -80,6 +83,7 @@ private fun HomeContent(
     onRetry: () -> Unit,
     onSetUp: () -> Unit,
     onBackUpNow: () -> Unit,
+    onVerify: () -> Unit,
     onOpenApps: () -> Unit,
     onAddAccount: () -> Unit,
     onOpenAccount: (String) -> Unit,
@@ -99,6 +103,7 @@ private fun HomeContent(
                 data = state.data,
                 onSetUp = onSetUp,
                 onBackUpNow = onBackUpNow,
+                onVerify = onVerify,
                 onOpenApps = onOpenApps,
                 onAddAccount = onAddAccount,
                 onOpenAccount = onOpenAccount,
@@ -112,6 +117,7 @@ private fun Overview(
     data: HomeData,
     onSetUp: () -> Unit,
     onBackUpNow: () -> Unit,
+    onVerify: () -> Unit,
     onOpenApps: () -> Unit,
     onAddAccount: () -> Unit,
     onOpenAccount: (String) -> Unit,
@@ -143,7 +149,7 @@ private fun Overview(
             item { WideButton(stringResource(R.string.home_back_up_now), onBackUpNow) }
         }
         item { ContentsGrid(overview) }
-        item { SecurityGroup(overview, Modifier.fillMaxWidth()) }
+        item { SecurityGroup(data, onVerify, Modifier.fillMaxWidth()) }
         item { SettingsGroup(overview, onOpenApps, Modifier.fillMaxWidth()) }
     }
 }
@@ -176,7 +182,9 @@ private fun ContentsGrid(overview: BackupOverview, modifier: Modifier = Modifier
 }
 
 @Composable
-private fun SecurityGroup(overview: BackupOverview, modifier: Modifier = Modifier) {
+private fun SecurityGroup(data: HomeData, onVerify: () -> Unit, modifier: Modifier = Modifier) {
+    val overview = data.overview
+    val setUp = overview.location != null && overview.recoveryPhraseSaved
     PvotListGroup(modifier) {
         item {
             ValueRow(
@@ -192,7 +200,8 @@ private fun SecurityGroup(overview: BackupOverview, modifier: Modifier = Modifie
             ValueRow(
                 R.drawable.ic_t_shield_check,
                 R.string.home_verify,
-                verifiedText(overview.lastVerified),
+                verifyText(data.verify, overview.lastVerified),
+                onClick = if (setUp && !data.verify.running) onVerify else null,
             )
         }
         item {
@@ -204,6 +213,20 @@ private fun SecurityGroup(overview: BackupOverview, modifier: Modifier = Modifie
         }
     }
 }
+
+@Composable
+private fun verifyText(verify: VerifyState, lastVerified: Instant?): String =
+    if (verify.running) stringResource(R.string.home_verify_running)
+    else
+        when (verify.outcome) {
+            null,
+            VerifyOutcome.VERIFIED -> verifiedText(lastVerified)
+            VerifyOutcome.PROBLEMS_FOUND -> stringResource(R.string.home_verify_problems)
+            VerifyOutcome.NOT_SET_UP -> stringResource(R.string.home_value_not_set)
+            VerifyOutcome.LOCATION_UNAVAILABLE -> stringResource(R.string.home_verify_unreachable)
+            VerifyOutcome.ACCOUNT_SIGNED_OUT -> stringResource(R.string.home_verify_signed_out)
+            VerifyOutcome.WRONG_PHRASE -> stringResource(R.string.home_verify_wrong_phrase)
+        }
 
 @Composable
 private fun SettingsGroup(
