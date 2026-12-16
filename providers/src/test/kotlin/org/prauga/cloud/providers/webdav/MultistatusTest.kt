@@ -47,17 +47,55 @@ class MultistatusTest {
         assertThat(Multistatus.parse(xml))
             .isNotNullAnd()
             .containsExactly(
-                DavResource("/remote.php/dav/files/jane/", true, mapOf(TYPE to "", SIZE to "300")),
+                DavResource(
+                    "/remote.php/dav/files/jane/",
+                    true,
+                    mapOf(TYPE to "collection", SIZE to "300"),
+                ),
                 DavResource(
                     "/remote.php/dav/files/jane/My%20Photos/",
                     true,
-                    mapOf(TYPE to "", SIZE to "200"),
+                    mapOf(TYPE to "collection", SIZE to "200"),
                 ),
                 DavResource(
                     "/remote.php/dav/files/jane/notes.txt",
                     false,
                     mapOf(TYPE to "", LENGTH to "100"),
                 ),
+            )
+    }
+
+    @Test
+    fun parse_listsTheChildElementsOfAnEmptyProperty() {
+        val xml =
+            """
+            <d:multistatus xmlns:d="DAV:" xmlns:cal="urn:ietf:params:xml:ns:caldav">
+              <d:response>
+                <d:href>/remote.php/dav/calendars/jane/tasks/</d:href>
+                <d:propstat>
+                  <d:prop>
+                    <d:resourcetype><d:collection/><cal:calendar/></d:resourcetype>
+                    <cal:supported-calendar-component-set><cal:comp name="VTODO"/></cal:supported-calendar-component-set>
+                  </d:prop>
+                  <d:status>HTTP/1.1 200 OK</d:status>
+                </d:propstat>
+              </d:response>
+            </d:multistatus>
+            """
+                .trimIndent()
+
+        assertThat(Multistatus.parse(xml))
+            .isNotNullAnd()
+            .containsExactly(
+                DavResource(
+                    "/remote.php/dav/calendars/jane/tasks/",
+                    true,
+                    mapOf(
+                        TYPE to "collection,calendar",
+                        "{urn:ietf:params:xml:ns:caldav}supported-calendar-component-set" to
+                            "VTODO",
+                    ),
+                )
             )
     }
 

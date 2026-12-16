@@ -42,6 +42,7 @@ internal object Multistatus {
         private var pending = mutableMapOf<String, String>()
         private var pendingCollection = false
         private var status: String? = null
+        private val tokens = mutableListOf<String>()
 
         override fun resolveEntity(publicId: String?, systemId: String?): InputSource =
             InputSource(StringReader(""))
@@ -66,6 +67,11 @@ internal object Multistatus {
                 }
                 key == COLLECTION && path.lastOrNull() == RESOURCE_TYPE -> pendingCollection = true
             }
+            if (path.size >= 2 && path[path.size - 2] == PROP) {
+                tokens += attributes.getValue("name") ?: localName
+            } else if (path.lastOrNull() == PROP) {
+                tokens.clear()
+            }
             path.addLast(key)
             text.setLength(0)
         }
@@ -80,7 +86,8 @@ internal object Multistatus {
             when {
                 key == HREF && parent == RESPONSE -> href = text.toString().trim()
                 key == STATUS && parent == PROPSTAT -> status = text.toString().trim()
-                parent == PROP -> pending[key] = text.toString().trim()
+                parent == PROP ->
+                    pending[key] = text.toString().trim().ifEmpty { tokens.joinToString(",") }
                 key == PROPSTAT && status?.split(' ')?.getOrNull(1) == "200" -> {
                     found.putAll(pending)
                     collection = collection || pendingCollection
