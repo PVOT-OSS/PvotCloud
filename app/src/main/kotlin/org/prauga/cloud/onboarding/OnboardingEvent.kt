@@ -12,6 +12,8 @@ sealed interface OnboardingEvent {
 
     data class LocationPicked(val treeUri: String?) : OnboardingEvent
 
+    data class CloudPicked(val accountId: String) : OnboardingEvent
+
     data object PhraseWritten : OnboardingEvent
 
     data class Answer(val position: Int, val word: String) : OnboardingEvent

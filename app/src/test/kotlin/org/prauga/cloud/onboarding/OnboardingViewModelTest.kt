@@ -27,7 +27,10 @@ import org.prauga.cloud.core.keys.RecoveryPhrase
 import org.prauga.cloud.core.keys.RecoveryPhraseStore
 import org.prauga.cloud.core.model.BackupCategory
 import org.prauga.cloud.core.model.BackupSettings
+import org.prauga.cloud.core.model.CloudAccount
+import org.prauga.cloud.core.model.CloudProvider
 import org.prauga.cloud.core.model.SavedLocation
+import org.prauga.cloud.testing.FakeCloudAccountRepository
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class OnboardingViewModelTest {
@@ -72,7 +75,21 @@ class OnboardingViewModelTest {
 
     private val setup = FakeSetup()
     private val store = FakeStore()
-    private val testSubject = OnboardingViewModel(setup, store, Random(7))
+    private val clouds =
+        FakeCloudAccountRepository(
+            listOf(
+                CloudAccount(
+                    "acc",
+                    CloudProvider.NEXTCLOUD,
+                    "https://murena.io/",
+                    "jane",
+                    "Jane",
+                    "jane@murena.io",
+                    null,
+                )
+            )
+        )
+    private val testSubject by lazy { OnboardingViewModel(setup, store, clouds, Random(7)) }
     private val state
         get() = testSubject.state.value
 
@@ -92,6 +109,22 @@ class OnboardingViewModelTest {
             val word = if (correct) right else question.options.first { it != right }
             testSubject.onEvent(OnboardingEvent.Answer(question.position, word))
         }
+    }
+
+    @Test
+    fun choosingACloudAccount_movesOnToThePhrase() {
+        testSubject.onEvent(OnboardingEvent.Start)
+        testSubject.onEvent(OnboardingEvent.Continue)
+
+        assertThat(testSubject.state.value.clouds)
+            .isEqualTo(listOf(CloudChoice("acc", "jane@murena.io")))
+
+        testSubject.onEvent(OnboardingEvent.CloudPicked("acc"))
+
+        assertThat(testSubject.state.value.step).isEqualTo(OnboardingStep.PHRASE)
+        assertThat(testSubject.state.value.locationName).isEqualTo("jane@murena.io")
+        assertThat(setup.stored.value.location)
+            .isEqualTo(SavedLocation.Cloud("acc", "jane@murena.io"))
     }
 
     @Test

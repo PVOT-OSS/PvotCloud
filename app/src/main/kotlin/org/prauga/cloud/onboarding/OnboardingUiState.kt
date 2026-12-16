@@ -10,6 +10,7 @@ data class OnboardingUiState(
     val busy: Boolean = false,
     val locationName: String? = null,
     val locationFailed: Boolean = false,
+    val clouds: List<CloudChoice> = emptyList(),
     val words: List<String> = emptyList(),
     val questions: List<ConfirmQuestion> = emptyList(),
     val answers: Map<Int, String> = emptyMap(),

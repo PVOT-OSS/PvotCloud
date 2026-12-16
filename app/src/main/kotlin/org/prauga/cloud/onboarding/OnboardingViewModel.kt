@@ -3,25 +3,32 @@
 
 package org.prauga.cloud.onboarding
 
+import androidx.core.net.toUri
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
 import javax.inject.Inject
 import kotlin.random.Random
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import org.prauga.cloud.core.data.BackupSetupRepository
+import org.prauga.cloud.core.data.CloudAccountRepository
 import org.prauga.cloud.core.keys.RecoveryPhrase
 import org.prauga.cloud.core.keys.RecoveryPhraseStore
+import org.prauga.cloud.core.model.SavedLocation
 
 @HiltViewModel
 class OnboardingViewModel
 internal constructor(
     private val setup: BackupSetupRepository,
     private val phraseStore: RecoveryPhraseStore,
+    accounts: CloudAccountRepository,
     private val random: Random,
 ) : ViewModel() {
 
@@ -29,17 +36,31 @@ internal constructor(
     constructor(
         setup: BackupSetupRepository,
         phraseStore: RecoveryPhraseStore,
-    ) : this(setup, phraseStore, Random.Default)
+        accounts: CloudAccountRepository,
+    ) : this(setup, phraseStore, accounts, Random.Default)
 
     private val mutableState = MutableStateFlow(OnboardingUiState())
-    val state: StateFlow<OnboardingUiState> = mutableState.asStateFlow()
+    private val clouds =
+        accounts.accounts.map { list ->
+            list.map {
+                CloudChoice(
+                    it.id,
+                    it.email ?: "${it.loginName} · ${it.server.toUri().host.orEmpty()}",
+                )
+            }
+        }
+    val state: StateFlow<OnboardingUiState> =
+        combine(mutableState, clouds) { state, choices -> state.copy(clouds = choices) }
+            .stateIn(viewModelScope, SharingStarted.Eagerly, OnboardingUiState())
 
     fun onEvent(event: OnboardingEvent) {
         when (event) {
             OnboardingEvent.Start -> mutableState.value = OnboardingUiState()
             OnboardingEvent.Continue ->
                 mutableState.update { it.copy(step = OnboardingStep.LOCATION) }
-            is OnboardingEvent.LocationPicked -> pickLocation(event.treeUri)
+            is OnboardingEvent.LocationPicked ->
+                event.treeUri?.let { uri -> choose { setup.chooseLocation(uri) } }
+            is OnboardingEvent.CloudPicked -> choose { setup.chooseCloud(event.accountId) }
             OnboardingEvent.PhraseWritten ->
                 mutableState.update {
                     it.copy(
@@ -71,11 +92,10 @@ internal constructor(
         }
     }
 
-    private fun pickLocation(treeUri: String?) {
-        if (treeUri == null) return
+    private fun choose(pick: suspend () -> SavedLocation?) {
         mutableState.update { it.copy(busy = true, locationFailed = false) }
         viewModelScope.launch {
-            val location = setup.chooseLocation(treeUri)
+            val location = pick()
             mutableState.update {
                 if (location == null) {
                     it.copy(busy = false, locationFailed = true)

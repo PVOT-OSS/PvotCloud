@@ -52,6 +52,8 @@
     <string name="onboarding_location_title">Choose where backups go</string>
     <string name="onboarding_location_message">Pick a folder on this phone, an SD card or a USB drive. A drive you can unplug keeps your backup safe if the phone is lost.</string>
     <string name="onboarding_location_choose">Choose folder</string>
+    <string name="onboarding_location_message_cloud">Back up to one of your cloud accounts, or pick a folder on this phone, an SD card or a USB drive. The backup is encrypted before it leaves the phone, so your provider can\'t read it.</string>
+    <string name="onboarding_location_clouds">Your cloud</string>
     <string name="onboarding_location_failed">Pvot Cloud can\'t use that folder. Choose another one.</string>
     <string name="onboarding_phrase_title">Save your recovery phrase</string>
     <string name="onboarding_phrase_message">Write these 12 words down, in order. They are the only way to open your backup on a new phone, and nobody can recover them for you.</string>

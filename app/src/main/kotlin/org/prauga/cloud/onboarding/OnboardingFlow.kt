@@ -22,6 +22,8 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.prauga.pvot.designsystem.components.PvotOnboardingSheet
+import com.prauga.pvot.designsystem.components.list.PvotListGroup
+import com.prauga.pvot.designsystem.components.list.PvotListRow
 import org.prauga.cloud.R
 
 @Composable
@@ -58,7 +60,15 @@ private fun OnboardingSheets(
 ) {
     when (state.step) {
         OnboardingStep.WELCOME -> WelcomeSheet(visible, onEvent, onClose, modifier)
-        OnboardingStep.LOCATION -> LocationSheet(state, visible, onPickFolder, onClose, modifier)
+        OnboardingStep.LOCATION ->
+            LocationSheet(
+                state,
+                visible,
+                onPickFolder,
+                { onEvent(OnboardingEvent.CloudPicked(it)) },
+                onClose,
+                modifier,
+            )
         OnboardingStep.PHRASE -> PhraseSheet(state, visible, onEvent, modifier)
         OnboardingStep.CONFIRM -> ConfirmSheet(state, visible, onEvent, modifier)
         OnboardingStep.CATEGORIES -> CategoriesSheet(state, visible, onEvent, modifier)
@@ -92,13 +102,18 @@ private fun LocationSheet(
     state: OnboardingUiState,
     visible: Boolean,
     onPickFolder: () -> Unit,
+    onPickCloud: (String) -> Unit,
     onClose: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     PvotOnboardingSheet(
         visible = visible,
         title = stringResource(R.string.onboarding_location_title),
-        message = stringResource(R.string.onboarding_location_message),
+        message =
+            stringResource(
+                if (state.clouds.isEmpty()) R.string.onboarding_location_message
+                else R.string.onboarding_location_message_cloud
+            ),
         icon = { StepIcon(R.drawable.ic_t_folder) },
         primaryActionLabel = stringResource(R.string.onboarding_location_choose),
         onPrimaryAction = onPickFolder,
@@ -106,6 +121,28 @@ private fun LocationSheet(
         onDismissRequest = onClose,
         modifier = modifier,
     ) {
+        if (state.clouds.isNotEmpty()) {
+            PvotListGroup(
+                Modifier.fillMaxWidth(),
+                title = stringResource(R.string.onboarding_location_clouds),
+            ) {
+                state.clouds.forEach { choice ->
+                    item {
+                        PvotListRow(
+                            title = choice.label,
+                            leading = {
+                                Icon(
+                                    painterResource(R.drawable.ic_t_cloud),
+                                    contentDescription = null,
+                                )
+                            },
+                            enabled = !state.busy,
+                            onClick = { onPickCloud(choice.accountId) },
+                        )
+                    }
+                }
+            }
+        }
         if (state.locationFailed)
             Notice(stringResource(R.string.onboarding_location_failed), error = true)
     }
