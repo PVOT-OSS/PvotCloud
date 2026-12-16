@@ -93,8 +93,9 @@ class AccountViewModelTest {
     }
 
     @Test
-    fun opens_refreshesTheAccountAndLoadsItsBreakdown() = runTest {
+    fun refresh_reloadsTheAccountAndItsBreakdown() = runTest {
         val testSubject = AccountViewModel(ACCOUNT.id, repository, scheduler)
+        testSubject.onEvent(AccountEvent.Refresh)
 
         testSubject.state.test {
             assertThat(expectMostRecentItem())
@@ -109,12 +110,13 @@ class AccountViewModelTest {
     fun unreachableServer_offersARetry() = runTest {
         repository.breakdown = CloudResult.Unreachable
         val testSubject = AccountViewModel(ACCOUNT.id, repository, scheduler)
+        testSubject.onEvent(AccountEvent.Refresh)
 
         testSubject.state.test {
             assertThat(expectMostRecentItem().breakdown).isEqualTo(Loadable.Unavailable)
             repository.breakdown = CloudResult.Loaded(ENTRIES)
 
-            testSubject.onEvent(AccountEvent.Retry)
+            testSubject.onEvent(AccountEvent.Refresh)
 
             assertThat(expectMostRecentItem().breakdown).isEqualTo(Loadable.Loaded(ENTRIES))
         }

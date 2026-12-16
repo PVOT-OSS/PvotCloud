@@ -59,13 +59,9 @@ constructor(
     private val effects = Channel<AccountEffect>(Channel.BUFFERED)
     val effect: Flow<AccountEffect> = effects.receiveAsFlow()
 
-    init {
-        load()
-    }
-
     fun onEvent(event: AccountEvent) {
         when (event) {
-            AccountEvent.Retry -> load()
+            AccountEvent.Refresh -> load()
             AccountEvent.SignOut -> signOut()
             is AccountEvent.SetPhotos -> setPhotos(event.enabled)
         }

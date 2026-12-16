@@ -36,6 +36,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.core.net.toUri
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
+import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.prauga.pvot.coreui.PvotLoadingContent
 import com.prauga.pvot.designsystem.components.PvotCard
@@ -71,6 +72,10 @@ fun AccountScreen(
         rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) {
             viewModel.onEvent(AccountEvent.SetPhotos(true))
         }
+    LifecycleResumeEffect(viewModel) {
+        viewModel.onEvent(AccountEvent.Refresh)
+        onPauseOrDispose {}
+    }
     LaunchedEffect(viewModel) {
         viewModel.effect.collect { effect ->
             when (effect) {
@@ -82,7 +87,7 @@ fun AccountScreen(
     AccountContent(
         state = state,
         onBack = onBack,
-        onRetry = { viewModel.onEvent(AccountEvent.Retry) },
+        onRetry = { viewModel.onEvent(AccountEvent.Refresh) },
         onSignInAgain = onSignInAgain,
         onOpenWeb = { url -> openInTab(context, url) },
         onSignOut = { confirming = true },

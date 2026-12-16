@@ -4,7 +4,7 @@
 package org.prauga.cloud.account
 
 sealed interface AccountEvent {
-    data object Retry : AccountEvent
+    data object Refresh : AccountEvent
 
     data object SignOut : AccountEvent
 
