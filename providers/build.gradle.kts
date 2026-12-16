@@ -8,6 +8,7 @@ plugins {
 }
 
 dependencies {
+    api(project(":repo"))
     api(libs.okhttp)
     api(libs.kotlinx.coroutines.core)
     implementation(libs.kotlinx.serialization.json)
@@ -15,4 +16,6 @@ dependencies {
     testFixturesImplementation(libs.okhttp.tls)
     testImplementation(libs.kotlinx.coroutines.test)
     testImplementation(libs.assertk)
+    testImplementation(testFixtures(project(":repo")))
+    testImplementation(libs.zstd.jni)
 }

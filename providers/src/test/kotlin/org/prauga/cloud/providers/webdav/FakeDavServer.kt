@@ -1,0 +1,102 @@
+// SPDX-FileCopyrightText: 2026 Saalim Quadri <danascape@gmail.com>
+// SPDX-License-Identifier: AGPL-3.0-or-later
+
+package org.prauga.cloud.providers.webdav
+
+import java.util.concurrent.ConcurrentHashMap
+import mockwebserver3.Dispatcher
+import mockwebserver3.MockResponse
+import mockwebserver3.RecordedRequest
+import okhttp3.HttpUrl.Companion.toHttpUrl
+
+class FakeDavServer : Dispatcher() {
+    val files: MutableMap<String, ByteArray> = ConcurrentHashMap()
+    val folders: MutableSet<String> = ConcurrentHashMap.newKeySet<String>().apply { add("/") }
+    val failNext: MutableMap<String, Int> = ConcurrentHashMap()
+
+    override fun dispatch(request: RecordedRequest): MockResponse =
+        rejected(request) ?: route(request)
+
+    private fun rejected(request: RecordedRequest): MockResponse? {
+        val failing = failNext[request.method]?.takeIf { it > 0 }
+        if (failing != null) failNext[request.method] = failing - 1
+        return when {
+            failing != null -> status(503)
+            request.headers["Authorization"] == null -> status(401)
+            else -> null
+        }
+    }
+
+    private fun route(request: RecordedRequest): MockResponse {
+        val path = request.url.encodedPath
+        return when (request.method) {
+            "MKCOL" -> mkcol(path)
+            "PUT" -> if (parentOf(path) in folders) put(path, request) else status(409)
+            "MOVE" ->
+                move(
+                    path,
+                    request.headers["Destination"].orEmpty().toHttpUrl().encodedPath,
+                    request.headers["Overwrite"],
+                )
+            "GET" ->
+                files[path]?.let { MockResponse.Builder().body(okio.Buffer().write(it)).build() }
+                    ?: status(404)
+            "HEAD" -> if (path in files) status(200) else status(404)
+            "DELETE" -> if (files.remove(path) != null) status(204) else status(404)
+            "PROPFIND" -> propfind(path)
+            else -> status(405)
+        }
+    }
+
+    private fun mkcol(path: String): MockResponse =
+        when {
+            path in folders -> status(405)
+            parentOf(path) !in folders -> status(409)
+            else -> status(201).also { folders += path }
+        }
+
+    private fun put(path: String, request: RecordedRequest): MockResponse {
+        files[path] = request.body?.toByteArray() ?: ByteArray(0)
+        return status(201)
+    }
+
+    private fun move(from: String, to: String, overwrite: String?): MockResponse {
+        val data = files[from]
+        return when {
+            data == null -> status(404)
+            to in files && overwrite == "F" -> status(412)
+            else -> {
+                files.remove(from)
+                files[to] = data
+                status(201)
+            }
+        }
+    }
+
+    private fun propfind(path: String): MockResponse {
+        if (path !in folders) return status(404)
+        val children =
+            (folders
+                .filter { it != path && parentOf(it) == path }
+                .map { "<d:response><d:href>$it</d:href>$COLLECTION</d:response>" } +
+                files.keys
+                    .filter { parentOf(it) == path }
+                    .map { "<d:response><d:href>$it</d:href>$FILE</d:response>" })
+        val body =
+            """<d:multistatus xmlns:d="DAV:"><d:response><d:href>$path</d:href>$COLLECTION</d:response>""" +
+                children.joinToString("") +
+                "</d:multistatus>"
+        return MockResponse.Builder().code(207).body(body).build()
+    }
+
+    private fun parentOf(path: String): String = path.trimEnd('/').substringBeforeLast('/') + "/"
+
+    private fun status(code: Int) = MockResponse.Builder().code(code).build()
+
+    private companion object {
+        const val COLLECTION =
+            "<d:propstat><d:prop><d:resourcetype><d:collection/></d:resourcetype></d:prop><d:status>HTTP/1.1 200 OK</d:status></d:propstat>"
+        const val FILE =
+            "<d:propstat><d:prop><d:resourcetype/></d:prop><d:status>HTTP/1.1 200 OK</d:status></d:propstat>"
+    }
+}
