@@ -8,6 +8,7 @@ enum class SignInError {
     UNREACHABLE,
     IN_MAINTENANCE,
     NOT_SUPPORTED,
+    NOT_FOUND,
     EXPIRED,
     REFUSED,
     NO_BROWSER,

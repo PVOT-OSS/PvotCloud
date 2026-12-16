@@ -35,6 +35,7 @@ import org.prauga.cloud.core.model.SignInOutcome
 import org.prauga.cloud.core.model.SignInStart
 import org.prauga.cloud.core.model.SignOutOutcome
 import org.prauga.cloud.core.model.StorageEntry
+import org.prauga.cloud.providers.ServerDiscovery
 import org.prauga.cloud.providers.ServerProbe
 import org.prauga.cloud.providers.TlsServer
 import org.prauga.cloud.providers.nextcloud.NextcloudLoginFlow
@@ -197,7 +198,7 @@ class DefaultCloudAccountRepositoryTest {
                 }
             ),
             secrets,
-            ServerProbe(tls.client, io),
+            ServerDiscovery(tls.client, ServerProbe(tls.client, io), io, emptyMap()),
             NextcloudLoginFlow(tls.client, io, pollInterval = 1.seconds),
             AccountClientFactory(tls.client),
             Clock.fixed(NOW, ZoneOffset.UTC),

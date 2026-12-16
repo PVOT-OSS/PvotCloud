@@ -36,10 +36,6 @@ class SignInViewModel @Inject constructor(private val repository: CloudAccountRe
         when (event) {
             is SignInEvent.AddressChanged ->
                 _state.update { it.copy(address = event.address, error = null) }
-            is SignInEvent.UseServer -> {
-                _state.update { it.copy(address = event.address, error = null) }
-                start()
-            }
             SignInEvent.Continue -> start()
             SignInEvent.OpenAgain ->
                 loginUrl?.let { url -> effects.trySend(SignInEffect.OpenBrowser(url)) }
@@ -62,6 +58,7 @@ class SignInViewModel @Inject constructor(private val repository: CloudAccountRe
                 SignInStart.Unreachable -> stop(SignInError.UNREACHABLE)
                 SignInStart.InMaintenance -> stop(SignInError.IN_MAINTENANCE)
                 SignInStart.NotSupported -> stop(SignInError.NOT_SUPPORTED)
+                SignInStart.NotFound -> stop(SignInError.NOT_FOUND)
             }
         }
     }

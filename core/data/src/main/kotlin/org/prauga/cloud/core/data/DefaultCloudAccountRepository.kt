@@ -22,11 +22,11 @@ import org.prauga.cloud.core.model.SignOutOutcome
 import org.prauga.cloud.core.model.StorageEntry
 import org.prauga.cloud.providers.AccountClient
 import org.prauga.cloud.providers.AccountCredentials
-import org.prauga.cloud.providers.ProbeResult
+import org.prauga.cloud.providers.DiscoveryResult
 import org.prauga.cloud.providers.ProviderKind
 import org.prauga.cloud.providers.ProviderResult
 import org.prauga.cloud.providers.ServerAddress
-import org.prauga.cloud.providers.ServerProbe
+import org.prauga.cloud.providers.ServerDiscovery
 import org.prauga.cloud.providers.nextcloud.LoginFlowResult
 import org.prauga.cloud.providers.nextcloud.LoginFlowSession
 import org.prauga.cloud.providers.nextcloud.LoginFlowStart
@@ -38,7 +38,7 @@ class DefaultCloudAccountRepository
 constructor(
     private val source: CloudAccountsDataSource,
     private val secrets: AccountSecretStore,
-    private val probe: ServerProbe,
+    private val discovery: ServerDiscovery,
     private val loginFlow: NextcloudLoginFlow,
     private val clients: AccountClientFactory,
     private val clock: Clock,
@@ -49,14 +49,15 @@ constructor(
     override val accounts: Flow<List<CloudAccount>> = source.accounts
 
     override suspend fun startSignIn(address: String): SignInStart {
-        val server = ServerAddress.parse(address) ?: return SignInStart.InvalidAddress
-        return when (val probed = probe.probe(server)) {
-            ProbeResult.InMaintenance -> SignInStart.InMaintenance
-            ProbeResult.Unreachable -> SignInStart.Unreachable
-            is ProbeResult.Found ->
-                when (probed.server.kind) {
+        return when (val found = discovery.discover(address)) {
+            DiscoveryResult.InvalidInput -> SignInStart.InvalidAddress
+            DiscoveryResult.InMaintenance -> SignInStart.InMaintenance
+            DiscoveryResult.Unreachable -> SignInStart.Unreachable
+            DiscoveryResult.NotFound -> SignInStart.NotFound
+            is DiscoveryResult.Found ->
+                when (found.server.kind) {
                     ProviderKind.NEXTCLOUD,
-                    ProviderKind.OWNCLOUD -> startBrowserFlow(server)
+                    ProviderKind.OWNCLOUD -> startBrowserFlow(found.server.address)
                     ProviderKind.WEBDAV -> SignInStart.NotSupported
                 }
         }

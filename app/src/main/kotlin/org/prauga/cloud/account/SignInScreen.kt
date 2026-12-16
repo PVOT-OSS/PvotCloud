@@ -16,7 +16,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -25,7 +24,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
@@ -37,8 +35,6 @@ import com.prauga.pvot.designsystem.components.PvotCard
 import com.prauga.pvot.designsystem.components.PvotSubScreen
 import com.prauga.pvot.designsystem.components.button.PvotButton
 import com.prauga.pvot.designsystem.components.button.PvotButtonStyle
-import com.prauga.pvot.designsystem.components.list.PvotListGroup
-import com.prauga.pvot.designsystem.components.list.PvotListRow
 import com.prauga.pvot.designsystem.components.textfield.PvotTextField
 import com.prauga.pvot.designsystem.theme.PvotSpacing
 import org.prauga.cloud.MainActivity
@@ -102,29 +98,7 @@ private fun SignInContent(
         if (state.phase == SignInPhase.WAITING) {
             item { WaitingCard(onEvent, Modifier.fillMaxWidth()) }
         } else {
-            item { Suggestions(enabled = state.phase == SignInPhase.ENTERING, onEvent = onEvent) }
             item { AddressForm(state, onEvent, Modifier.fillMaxWidth()) }
-        }
-    }
-}
-
-@Composable
-private fun Suggestions(
-    enabled: Boolean,
-    onEvent: (SignInEvent) -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    PvotListGroup(modifier = modifier, title = stringResource(R.string.sign_in_suggested)) {
-        item {
-            PvotListRow(
-                title = stringResource(R.string.sign_in_murena),
-                supportingText = MURENA,
-                leading = {
-                    Icon(painterResource(R.drawable.ic_t_cloud), contentDescription = null)
-                },
-                enabled = enabled,
-                onClick = { onEvent(SignInEvent.UseServer(MURENA)) },
-            )
         }
     }
 }
@@ -148,7 +122,7 @@ private fun AddressForm(
             singleLine = true,
             keyboardOptions =
                 KeyboardOptions(
-                    keyboardType = KeyboardType.Uri,
+                    keyboardType = KeyboardType.Email,
                     imeAction = ImeAction.Go,
                     autoCorrectEnabled = false,
                 ),
@@ -226,10 +200,10 @@ private fun SignInError.message(): Int =
         SignInError.UNREACHABLE -> R.string.sign_in_error_unreachable
         SignInError.IN_MAINTENANCE -> R.string.sign_in_error_maintenance
         SignInError.NOT_SUPPORTED -> R.string.sign_in_error_not_supported
+        SignInError.NOT_FOUND -> R.string.sign_in_error_not_found
         SignInError.EXPIRED -> R.string.sign_in_error_expired
         SignInError.REFUSED -> R.string.sign_in_error_refused
         SignInError.NO_BROWSER -> R.string.sign_in_error_no_browser
     }
 
-private const val MURENA = "murena.io"
 private const val TAB_HEIGHT = 0.9f

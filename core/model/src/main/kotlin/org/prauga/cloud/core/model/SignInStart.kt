@@ -13,4 +13,6 @@ sealed interface SignInStart {
     data object InMaintenance : SignInStart
 
     data object NotSupported : SignInStart
+
+    data object NotFound : SignInStart
 }

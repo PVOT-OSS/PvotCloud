@@ -70,16 +70,18 @@ class SignInViewModelTest {
     }
 
     @Test
-    fun useServer_opensTheLoginPageAndWaits() = runTest {
+    fun continue_withAnEmail_opensTheLoginPageAndWaits() = runTest {
         val testSubject = SignInViewModel(repository)
 
         testSubject.effect.test {
-            testSubject.onEvent(SignInEvent.UseServer("murena.io"))
+            enter(testSubject, "squadri@murena.io")
 
             assertThat(awaitItem()).isEqualTo(SignInEffect.OpenBrowser(LOGIN_URL))
-            assertThat(repository.startedWith).isEqualTo("murena.io")
+            assertThat(repository.startedWith).isEqualTo("squadri@murena.io")
             assertThat(testSubject.state.value)
-                .isEqualTo(SignInUiState(address = "murena.io", phase = SignInPhase.WAITING))
+                .isEqualTo(
+                    SignInUiState(address = "squadri@murena.io", phase = SignInPhase.WAITING)
+                )
 
             repository.outcome.complete(SignInOutcome.SignedIn(ACCOUNT))
             assertThat(awaitItem()).isEqualTo(SignInEffect.SignedIn)
@@ -91,7 +93,7 @@ class SignInViewModelTest {
         val testSubject = SignInViewModel(repository)
 
         testSubject.effect.test {
-            testSubject.onEvent(SignInEvent.UseServer("murena.io"))
+            enter(testSubject, "squadri@murena.io")
             awaitItem()
 
             testSubject.onEvent(SignInEvent.OpenAgain)
@@ -119,23 +121,43 @@ class SignInViewModelTest {
     @Test
     fun expiredSignIn_returnsToTheFormWithTheReason() = runTest {
         val testSubject = SignInViewModel(repository)
-        testSubject.onEvent(SignInEvent.UseServer("murena.io"))
+        enter(testSubject, "squadri@murena.io")
 
         repository.outcome.complete(SignInOutcome.Expired)
 
         assertThat(testSubject.state.value)
-            .isEqualTo(SignInUiState("murena.io", SignInPhase.ENTERING, SignInError.EXPIRED))
+            .isEqualTo(
+                SignInUiState("squadri@murena.io", SignInPhase.ENTERING, SignInError.EXPIRED)
+            )
+    }
+
+    @Test
+    fun noCloudForTheEmail_saysSo() = runTest {
+        repository.start = SignInStart.NotFound
+        val testSubject = SignInViewModel(repository)
+
+        enter(testSubject, "jane@example.org")
+
+        assertThat(testSubject.state.value)
+            .isEqualTo(
+                SignInUiState("jane@example.org", SignInPhase.ENTERING, SignInError.NOT_FOUND)
+            )
     }
 
     @Test
     fun cancel_stopsWaitingAndForgetsThePendingSignIn() = runTest {
         val testSubject = SignInViewModel(repository)
-        testSubject.onEvent(SignInEvent.UseServer("murena.io"))
+        enter(testSubject, "squadri@murena.io")
 
         testSubject.onEvent(SignInEvent.Cancel)
 
         assertThat(repository.cancelled).isTrue()
-        assertThat(testSubject.state.value).isEqualTo(SignInUiState("murena.io"))
+        assertThat(testSubject.state.value).isEqualTo(SignInUiState("squadri@murena.io"))
+    }
+
+    private fun enter(testSubject: SignInViewModel, address: String) {
+        testSubject.onEvent(SignInEvent.AddressChanged(address))
+        testSubject.onEvent(SignInEvent.Continue)
     }
 
     private companion object {

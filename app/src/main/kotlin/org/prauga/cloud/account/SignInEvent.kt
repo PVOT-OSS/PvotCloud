@@ -6,8 +6,6 @@ package org.prauga.cloud.account
 sealed interface SignInEvent {
     data class AddressChanged(val address: String) : SignInEvent
 
-    data class UseServer(val address: String) : SignInEvent
-
     data object Continue : SignInEvent
 
     data object OpenAgain : SignInEvent

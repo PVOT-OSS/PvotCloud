@@ -13,6 +13,7 @@ import java.util.concurrent.TimeUnit
 import javax.inject.Singleton
 import kotlinx.coroutines.CoroutineDispatcher
 import okhttp3.OkHttpClient
+import org.prauga.cloud.providers.ServerDiscovery
 import org.prauga.cloud.providers.ServerProbe
 import org.prauga.cloud.providers.nextcloud.NextcloudLoginFlow
 
@@ -42,6 +43,10 @@ internal object NetworkModule {
 
     @Provides
     fun probe(client: OkHttpClient, @IoDispatcher io: CoroutineDispatcher) = ServerProbe(client, io)
+
+    @Provides
+    fun discovery(client: OkHttpClient, probe: ServerProbe, @IoDispatcher io: CoroutineDispatcher) =
+        ServerDiscovery(client, probe, io)
 
     @Provides
     fun loginFlow(client: OkHttpClient, @IoDispatcher io: CoroutineDispatcher) =
