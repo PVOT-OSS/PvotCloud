@@ -47,6 +47,8 @@ include(":storage")
 
 include(":sources")
 
+include(":providers")
+
 include(":sdk:api")
 
 include(":sdk:agent")
