@@ -13,12 +13,13 @@ import kotlinx.coroutines.flow.first
 import org.prauga.cloud.core.datastore.CloudAccountsDataSource
 import org.prauga.cloud.core.keys.AccountSecretStore
 import org.prauga.cloud.core.model.CloudAccount
-import org.prauga.cloud.core.model.CloudProvider
+import org.prauga.cloud.core.model.CloudResult
 import org.prauga.cloud.core.model.CloudStorage
 import org.prauga.cloud.core.model.RefreshOutcome
 import org.prauga.cloud.core.model.SignInOutcome
 import org.prauga.cloud.core.model.SignInStart
 import org.prauga.cloud.core.model.SignOutOutcome
+import org.prauga.cloud.core.model.StorageEntry
 import org.prauga.cloud.providers.AccountClient
 import org.prauga.cloud.providers.AccountCredentials
 import org.prauga.cloud.providers.ProbeResult
@@ -99,6 +100,15 @@ constructor(
         }
     }
 
+    override suspend fun storageBreakdown(accountId: String): CloudResult<List<StorageEntry>> {
+        val client = find(accountId)?.let { clientFor(it) } ?: return CloudResult.SignedOut
+        return client.storageBreakdown().toCloudResult { items ->
+            items
+                .map { StorageEntry(it.name, it.bytes, it.isFolder) }
+                .sortedByDescending { it.bytes }
+        }
+    }
+
     override suspend fun signOut(accountId: String): SignOutOutcome {
         val revoked =
             find(accountId)
@@ -162,18 +172,4 @@ constructor(
                 AccountCredentials(server, account.provider.toKind(), account.loginName, secret)
             )
     }
-
-    private fun ProviderKind.toModel(): CloudProvider =
-        when (this) {
-            ProviderKind.NEXTCLOUD -> CloudProvider.NEXTCLOUD
-            ProviderKind.OWNCLOUD -> CloudProvider.OWNCLOUD
-            ProviderKind.WEBDAV -> CloudProvider.WEBDAV
-        }
-
-    private fun CloudProvider.toKind(): ProviderKind =
-        when (this) {
-            CloudProvider.NEXTCLOUD -> ProviderKind.NEXTCLOUD
-            CloudProvider.OWNCLOUD -> ProviderKind.OWNCLOUD
-            CloudProvider.WEBDAV -> ProviderKind.WEBDAV
-        }
 }

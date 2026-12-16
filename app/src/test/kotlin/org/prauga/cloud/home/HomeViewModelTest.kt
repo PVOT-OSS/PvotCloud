@@ -28,6 +28,7 @@ import org.prauga.cloud.core.data.CloudAccountRepository
 import org.prauga.cloud.core.model.BackupOverview
 import org.prauga.cloud.core.model.CloudAccount
 import org.prauga.cloud.core.model.CloudProvider
+import org.prauga.cloud.core.model.CloudResult
 import org.prauga.cloud.core.model.RefreshOutcome
 import org.prauga.cloud.core.model.RunProgress
 import org.prauga.cloud.core.model.SignInOutcome
@@ -138,6 +139,8 @@ class HomeViewModelTest {
             refreshed += accountId
             return outcome
         }
+
+        override suspend fun storageBreakdown(accountId: String) = CloudResult.Failed
 
         override suspend fun signOut(accountId: String) = SignOutOutcome.REVOKED
     }

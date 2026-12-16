@@ -28,11 +28,13 @@ import org.junit.rules.TemporaryFolder
 import org.prauga.cloud.core.datastore.CloudAccountsDataSource
 import org.prauga.cloud.core.model.CloudAccount
 import org.prauga.cloud.core.model.CloudProvider
+import org.prauga.cloud.core.model.CloudResult
 import org.prauga.cloud.core.model.CloudStorage
 import org.prauga.cloud.core.model.RefreshOutcome
 import org.prauga.cloud.core.model.SignInOutcome
 import org.prauga.cloud.core.model.SignInStart
 import org.prauga.cloud.core.model.SignOutOutcome
+import org.prauga.cloud.core.model.StorageEntry
 import org.prauga.cloud.providers.ServerProbe
 import org.prauga.cloud.providers.TlsServer
 import org.prauga.cloud.providers.nextcloud.NextcloudLoginFlow
@@ -114,6 +116,31 @@ class DefaultCloudAccountRepositoryTest {
 
             assertThat(testSubject.refresh(testSubject.accounts.first().single().id))
                 .isEqualTo(RefreshOutcome.SIGNED_OUT)
+        }
+
+    @Test
+    fun storageBreakdown_listsTheLargestFirst() =
+        runTest(UnconfinedTestDispatcher()) {
+            val testSubject = testSubject()
+            signIn(testSubject)
+            tls.server.enqueue(json(USER))
+            tls.server.enqueue(MockResponse.Builder().code(207).body(FOLDERS).build())
+
+            assertThat(testSubject.storageBreakdown(testSubject.accounts.first().single().id))
+                .isEqualTo(
+                    CloudResult.Loaded(
+                        listOf(
+                            StorageEntry("Photos", 200, isFolder = true),
+                            StorageEntry("a.txt", 50, isFolder = false),
+                        )
+                    )
+                )
+        }
+
+    @Test
+    fun storageBreakdown_unknownAccount_isSignedOut() =
+        runTest(UnconfinedTestDispatcher()) {
+            assertThat(testSubject().storageBreakdown("missing")).isEqualTo(CloudResult.SignedOut)
         }
 
     @Test
@@ -201,6 +228,21 @@ class DefaultCloudAccountRepositoryTest {
         val NOW: Instant = Instant.ofEpochSecond(1_800_000_000)
         const val STATUS =
             """{"installed":true,"maintenance":false,"versionstring":"31.0.9","extendedSupport":false}"""
+        val FOLDERS =
+            """
+            <d:multistatus xmlns:d="DAV:" xmlns:oc="http://owncloud.org/ns">
+              <d:response><d:href>/remote.php/dav/files/jane/</d:href><d:propstat><d:prop>
+                <d:resourcetype><d:collection/></d:resourcetype><oc:size>250</oc:size></d:prop>
+                <d:status>HTTP/1.1 200 OK</d:status></d:propstat></d:response>
+              <d:response><d:href>/remote.php/dav/files/jane/a.txt</d:href><d:propstat><d:prop>
+                <d:resourcetype/><d:getcontentlength>50</d:getcontentlength></d:prop>
+                <d:status>HTTP/1.1 200 OK</d:status></d:propstat></d:response>
+              <d:response><d:href>/remote.php/dav/files/jane/Photos/</d:href><d:propstat><d:prop>
+                <d:resourcetype><d:collection/></d:resourcetype><oc:size>200</oc:size></d:prop>
+                <d:status>HTTP/1.1 200 OK</d:status></d:propstat></d:response>
+            </d:multistatus>
+            """
+                .trimIndent()
         const val USER =
             """{"ocs":{"data":{"id":"jane","displayname":"Jane Doe","email":"jane@murena.io",""" +
                 """"quota":{"free":1000,"used":250,"total":1250,"relative":20,"quota":1250}}}}"""

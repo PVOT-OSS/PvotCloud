@@ -22,6 +22,7 @@ import org.junit.Test
 import org.prauga.cloud.core.data.CloudAccountRepository
 import org.prauga.cloud.core.model.CloudAccount
 import org.prauga.cloud.core.model.CloudProvider
+import org.prauga.cloud.core.model.CloudResult
 import org.prauga.cloud.core.model.RefreshOutcome
 import org.prauga.cloud.core.model.SignInOutcome
 import org.prauga.cloud.core.model.SignInStart
@@ -50,6 +51,8 @@ class SignInViewModelTest {
         }
 
         override suspend fun refresh(accountId: String) = RefreshOutcome.UPDATED
+
+        override suspend fun storageBreakdown(accountId: String) = CloudResult.Failed
 
         override suspend fun signOut(accountId: String) = SignOutOutcome.REVOKED
     }
