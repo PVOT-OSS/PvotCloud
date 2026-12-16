@@ -37,6 +37,11 @@ class SignInViewModel @Inject constructor(private val repository: CloudAccountRe
             is SignInEvent.AddressChanged ->
                 _state.update { it.copy(address = event.address, error = null) }
             SignInEvent.Continue -> start()
+            is SignInEvent.LoginChanged ->
+                _state.update { it.copy(login = event.login, error = null) }
+            is SignInEvent.PasswordChanged ->
+                _state.update { it.copy(password = event.password, error = null) }
+            SignInEvent.SignInWithPassword -> signInWithPassword()
             SignInEvent.OpenAgain ->
                 loginUrl?.let { url -> effects.trySend(SignInEffect.OpenBrowser(url)) }
             SignInEvent.NoBrowser -> cancel(SignInError.NO_BROWSER)
@@ -59,6 +64,7 @@ class SignInViewModel @Inject constructor(private val repository: CloudAccountRe
                 SignInStart.InMaintenance -> stop(SignInError.IN_MAINTENANCE)
                 SignInStart.NotSupported -> stop(SignInError.NOT_SUPPORTED)
                 SignInStart.NotFound -> stop(SignInError.NOT_FOUND)
+                is SignInStart.NeedsPassword -> askForPassword(started.host)
             }
         }
     }
@@ -71,6 +77,46 @@ class SignInViewModel @Inject constructor(private val repository: CloudAccountRe
             is SignInOutcome.SignedIn -> effects.send(SignInEffect.SignedIn)
             SignInOutcome.Expired -> stop(SignInError.EXPIRED)
             SignInOutcome.Refused -> stop(SignInError.REFUSED)
+            SignInOutcome.Unreachable -> stop(SignInError.UNREACHABLE)
+        }
+    }
+
+    private fun askForPassword(host: String) {
+        val address = _state.value.address.trim()
+        _state.update {
+            it.copy(
+                phase = SignInPhase.PASSWORD,
+                host = host,
+                login = if ('@' in address) address else "",
+                password = "",
+            )
+        }
+    }
+
+    private fun signInWithPassword() {
+        val current = _state.value
+        if (
+            current.phase != SignInPhase.PASSWORD ||
+                current.login.isBlank() ||
+                current.password.isEmpty()
+        )
+            return
+        _state.update { it.copy(phase = SignInPhase.SIGNING_IN, error = null) }
+        work = viewModelScope.launch {
+            val error =
+                when (repository.signInWithPassword(current.login, current.password)) {
+                    is SignInOutcome.SignedIn -> null
+                    SignInOutcome.Unreachable -> SignInError.UNREACHABLE
+                    SignInOutcome.Expired,
+                    SignInOutcome.Refused -> SignInError.WRONG_PASSWORD
+                }
+            if (error == null) {
+                effects.send(SignInEffect.SignedIn)
+            } else {
+                _state.update {
+                    it.copy(phase = SignInPhase.PASSWORD, password = "", error = error)
+                }
+            }
         }
     }
 
@@ -83,6 +129,14 @@ class SignInViewModel @Inject constructor(private val repository: CloudAccountRe
         work = null
         loginUrl = null
         repository.cancelSignIn()
-        _state.update { it.copy(phase = SignInPhase.ENTERING, error = error) }
+        _state.update {
+            it.copy(
+                phase = SignInPhase.ENTERING,
+                error = error,
+                host = null,
+                login = "",
+                password = "",
+            )
+        }
     }
 }

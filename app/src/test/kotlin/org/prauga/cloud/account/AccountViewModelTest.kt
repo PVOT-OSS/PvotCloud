@@ -45,6 +45,9 @@ class AccountViewModelTest {
 
         override suspend fun finishSignIn(): SignInOutcome = SignInOutcome.Expired
 
+        override suspend fun signInWithPassword(loginName: String, password: String) =
+            SignInOutcome.Refused
+
         override fun cancelSignIn() = Unit
 
         override suspend fun refresh(accountId: String): RefreshOutcome {

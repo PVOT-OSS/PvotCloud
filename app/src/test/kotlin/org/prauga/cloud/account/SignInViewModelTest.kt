@@ -46,6 +46,17 @@ class SignInViewModelTest {
 
         override suspend fun finishSignIn(): SignInOutcome = outcome.await()
 
+        var passwordOutcome: SignInOutcome = SignInOutcome.Refused
+        var passwordUsed: Pair<String, String>? = null
+
+        override suspend fun signInWithPassword(
+            loginName: String,
+            password: String,
+        ): SignInOutcome {
+            passwordUsed = loginName to password
+            return passwordOutcome
+        }
+
         override fun cancelSignIn() {
             cancelled = true
         }
@@ -144,6 +155,63 @@ class SignInViewModelTest {
             .isEqualTo(
                 SignInUiState("jane@example.org", SignInPhase.ENTERING, SignInError.NOT_FOUND)
             )
+    }
+
+    @Test
+    fun serverWithoutASignInPage_asksForAPasswordWithTheEmailAsUserName() = runTest {
+        repository.start = SignInStart.NeedsPassword("dav.example.org")
+        val testSubject = SignInViewModel(repository)
+
+        enter(testSubject, "jane@example.org")
+
+        assertThat(testSubject.state.value)
+            .isEqualTo(
+                SignInUiState(
+                    "jane@example.org",
+                    SignInPhase.PASSWORD,
+                    host = "dav.example.org",
+                    login = "jane@example.org",
+                )
+            )
+    }
+
+    @Test
+    fun wrongPassword_clearsItAndSaysSo() = runTest {
+        repository.start = SignInStart.NeedsPassword("dav.example.org")
+        val testSubject = SignInViewModel(repository)
+        enter(testSubject, "dav.example.org")
+        testSubject.onEvent(SignInEvent.LoginChanged("jane"))
+        testSubject.onEvent(SignInEvent.PasswordChanged("wrong"))
+
+        testSubject.onEvent(SignInEvent.SignInWithPassword)
+
+        assertThat(repository.passwordUsed).isEqualTo("jane" to "wrong")
+        assertThat(testSubject.state.value)
+            .isEqualTo(
+                SignInUiState(
+                    "dav.example.org",
+                    SignInPhase.PASSWORD,
+                    SignInError.WRONG_PASSWORD,
+                    host = "dav.example.org",
+                    login = "jane",
+                )
+            )
+    }
+
+    @Test
+    fun rightPassword_signsIn() = runTest {
+        repository.start = SignInStart.NeedsPassword("dav.example.org")
+        repository.passwordOutcome = SignInOutcome.SignedIn(ACCOUNT)
+        val testSubject = SignInViewModel(repository)
+
+        testSubject.effect.test {
+            enter(testSubject, "dav.example.org")
+            testSubject.onEvent(SignInEvent.LoginChanged("jane"))
+            testSubject.onEvent(SignInEvent.PasswordChanged("right"))
+            testSubject.onEvent(SignInEvent.SignInWithPassword)
+
+            assertThat(awaitItem()).isEqualTo(SignInEffect.SignedIn)
+        }
     }
 
     @Test

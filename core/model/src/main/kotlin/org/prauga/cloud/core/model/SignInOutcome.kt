@@ -9,4 +9,6 @@ sealed interface SignInOutcome {
     data object Expired : SignInOutcome
 
     data object Refused : SignInOutcome
+
+    data object Unreachable : SignInOutcome
 }

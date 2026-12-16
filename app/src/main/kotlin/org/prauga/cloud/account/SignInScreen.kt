@@ -27,6 +27,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.core.net.toUri
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -97,6 +98,8 @@ private fun SignInContent(
         }
         if (state.phase == SignInPhase.WAITING) {
             item { WaitingCard(onEvent, Modifier.fillMaxWidth()) }
+        } else if (state.host != null) {
+            item { PasswordForm(state, onEvent, Modifier.fillMaxWidth()) }
         } else {
             item { AddressForm(state, onEvent, Modifier.fillMaxWidth()) }
         }
@@ -136,6 +139,66 @@ private fun AddressForm(
                 text = stringResource(R.string.sign_in_continue),
                 onClick = { onEvent(SignInEvent.Continue) },
                 enabled = state.address.isNotBlank(),
+                modifier = Modifier.fillMaxWidth(),
+            )
+        }
+    }
+}
+
+@Composable
+private fun PasswordForm(
+    state: SignInUiState,
+    onEvent: (SignInEvent) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val busy = state.phase == SignInPhase.SIGNING_IN
+    Column(modifier, verticalArrangement = Arrangement.spacedBy(PvotSpacing.M)) {
+        Text(
+            text = stringResource(R.string.sign_in_password_message, state.host.orEmpty()),
+            style = MaterialTheme.typography.bodyLarge,
+            modifier = Modifier.padding(horizontal = PvotSpacing.S),
+        )
+        PvotTextField(
+            value = state.login,
+            onValueChange = { onEvent(SignInEvent.LoginChanged(it)) },
+            label = stringResource(R.string.sign_in_login),
+            enabled = !busy,
+            singleLine = true,
+            keyboardOptions =
+                KeyboardOptions(
+                    keyboardType = KeyboardType.Email,
+                    imeAction = ImeAction.Next,
+                    autoCorrectEnabled = false,
+                ),
+            modifier = Modifier.fillMaxWidth(),
+        )
+        PvotTextField(
+            value = state.password,
+            onValueChange = { onEvent(SignInEvent.PasswordChanged(it)) },
+            label = stringResource(R.string.sign_in_password),
+            supportingText = state.error?.let { stringResource(it.message()) },
+            isError = state.error != null,
+            enabled = !busy,
+            singleLine = true,
+            visualTransformation = PasswordVisualTransformation(),
+            keyboardOptions =
+                KeyboardOptions(keyboardType = KeyboardType.Password, imeAction = ImeAction.Go),
+            keyboardActions = KeyboardActions(onGo = { onEvent(SignInEvent.SignInWithPassword) }),
+            modifier = Modifier.fillMaxWidth(),
+        )
+        if (busy) {
+            PvotLoadingContent(Modifier.align(Alignment.CenterHorizontally))
+        } else {
+            PvotButton(
+                text = stringResource(R.string.sign_in_sign_in),
+                onClick = { onEvent(SignInEvent.SignInWithPassword) },
+                enabled = state.login.isNotBlank() && state.password.isNotEmpty(),
+                modifier = Modifier.fillMaxWidth(),
+            )
+            PvotButton(
+                text = stringResource(R.string.sign_in_cancel),
+                onClick = { onEvent(SignInEvent.Cancel) },
+                style = PvotButtonStyle.Text,
                 modifier = Modifier.fillMaxWidth(),
             )
         }
@@ -204,6 +267,7 @@ private fun SignInError.message(): Int =
         SignInError.EXPIRED -> R.string.sign_in_error_expired
         SignInError.REFUSED -> R.string.sign_in_error_refused
         SignInError.NO_BROWSER -> R.string.sign_in_error_no_browser
+        SignInError.WRONG_PASSWORD -> R.string.sign_in_error_wrong_password
     }
 
 private const val TAB_HEIGHT = 0.9f

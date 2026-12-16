@@ -29,8 +29,13 @@ or ownCloud server. You sign in on your server's own page in a browser tab, so P
 your password. The server gives Pvot Cloud an app password of its own, which you can remove from
 your account's security settings at any time; signing out in Pvot Cloud removes it too.
 
+Some servers, such as plain WebDAV servers, have no sign-in page. For those you type your user name
+and password into Pvot Cloud, which checks them with that server and keeps the password encrypted on
+your phone in the same way. Where your server offers app passwords, use one instead.
+
 Pvot Cloud then asks that server for your name, email address and how much storage your account
-uses and has left, and shows them on your phone. It sends nothing from your phone to the server
+uses and has left, and for counts of what it keeps (such as photos, documents, contacts, events,
+tasks and notes), and shows them on your phone. It sends nothing from your phone to the server
 other than these requests, and contacts no other server. The server address, your login name, your
 name, email address and storage figures are kept on your phone. The app password is stored
 encrypted with a key kept in the phone's secure hardware (Android Keystore) and is excluded from

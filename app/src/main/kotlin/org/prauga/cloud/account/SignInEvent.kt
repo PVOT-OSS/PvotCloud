@@ -8,6 +8,12 @@ sealed interface SignInEvent {
 
     data object Continue : SignInEvent
 
+    data class LoginChanged(val login: String) : SignInEvent
+
+    data class PasswordChanged(val password: String) : SignInEvent
+
+    data object SignInWithPassword : SignInEvent
+
     data object OpenAgain : SignInEvent
 
     data object NoBrowser : SignInEvent

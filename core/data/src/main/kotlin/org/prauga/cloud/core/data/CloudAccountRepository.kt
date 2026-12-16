@@ -20,6 +20,8 @@ interface CloudAccountRepository {
 
     suspend fun finishSignIn(): SignInOutcome
 
+    suspend fun signInWithPassword(loginName: String, password: String): SignInOutcome
+
     fun cancelSignIn()
 
     suspend fun refresh(accountId: String): RefreshOutcome

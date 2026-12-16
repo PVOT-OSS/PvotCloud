@@ -5,7 +5,6 @@ package org.prauga.cloud.core.data
 
 import java.time.Clock
 import java.util.UUID
-import java.util.concurrent.atomic.AtomicReference
 import javax.inject.Inject
 import javax.inject.Singleton
 import kotlinx.coroutines.flow.Flow
@@ -23,15 +22,9 @@ import org.prauga.cloud.core.model.SignOutOutcome
 import org.prauga.cloud.core.model.StorageEntry
 import org.prauga.cloud.providers.AccountClient
 import org.prauga.cloud.providers.AccountCredentials
-import org.prauga.cloud.providers.DiscoveryResult
-import org.prauga.cloud.providers.ProviderKind
 import org.prauga.cloud.providers.ProviderResult
 import org.prauga.cloud.providers.ServerAddress
-import org.prauga.cloud.providers.ServerDiscovery
 import org.prauga.cloud.providers.nextcloud.LoginFlowResult
-import org.prauga.cloud.providers.nextcloud.LoginFlowSession
-import org.prauga.cloud.providers.nextcloud.LoginFlowStart
-import org.prauga.cloud.providers.nextcloud.NextcloudLoginFlow
 
 @Singleton
 class DefaultCloudAccountRepository
@@ -39,45 +32,38 @@ class DefaultCloudAccountRepository
 constructor(
     private val source: CloudAccountsDataSource,
     private val secrets: AccountSecretStore,
-    private val discovery: ServerDiscovery,
-    private val loginFlow: NextcloudLoginFlow,
+    private val signIn: PendingSignIn,
     private val clients: AccountClientFactory,
     private val clock: Clock,
 ) : CloudAccountRepository {
 
-    private val pending = AtomicReference<LoginFlowSession?>(null)
-
     override val accounts: Flow<List<CloudAccount>> = source.accounts
 
-    override suspend fun startSignIn(address: String): SignInStart {
-        return when (val found = discovery.discover(address)) {
-            DiscoveryResult.InvalidInput -> SignInStart.InvalidAddress
-            DiscoveryResult.InMaintenance -> SignInStart.InMaintenance
-            DiscoveryResult.Unreachable -> SignInStart.Unreachable
-            DiscoveryResult.NotFound -> SignInStart.NotFound
-            is DiscoveryResult.Found ->
-                when (found.server.kind) {
-                    ProviderKind.NEXTCLOUD,
-                    ProviderKind.OWNCLOUD -> startBrowserFlow(found.server.address)
-                    ProviderKind.WEBDAV -> SignInStart.NotSupported
-                }
-        }
-    }
+    override suspend fun startSignIn(address: String): SignInStart = signIn.start(address)
 
-    override suspend fun finishSignIn(): SignInOutcome {
-        val session = checkNotNull(pending.get()) { "no sign-in in progress" }
-        val result = loginFlow.await(session)
-        pending.compareAndSet(session, null)
-        return when (result) {
+    override suspend fun finishSignIn(): SignInOutcome =
+        when (val result = signIn.awaitBrowser()) {
             LoginFlowResult.Expired -> SignInOutcome.Expired
             LoginFlowResult.Refused -> SignInOutcome.Refused
             is LoginFlowResult.Granted -> SignInOutcome.SignedIn(save(result.credentials))
         }
+
+    override suspend fun signInWithPassword(loginName: String, password: String): SignInOutcome {
+        val server = signIn.passwordServer()
+        val credentials =
+            AccountCredentials(server.address, server.kind, loginName.trim(), password)
+        return when (clients.create(credentials).profile()) {
+            is ProviderResult.Success -> {
+                signIn.cancel()
+                SignInOutcome.SignedIn(save(credentials))
+            }
+            ProviderResult.Unreachable -> SignInOutcome.Unreachable
+            ProviderResult.SignedOut,
+            is ProviderResult.Failed -> SignInOutcome.Refused
+        }
     }
 
-    override fun cancelSignIn() {
-        pending.set(null)
-    }
+    override fun cancelSignIn() = signIn.cancel()
 
     override suspend fun refresh(accountId: String): RefreshOutcome {
         val client = find(accountId)?.let { clientFor(it) } ?: return RefreshOutcome.SIGNED_OUT
@@ -132,16 +118,6 @@ constructor(
         source.remove(accountId)
         return if (revoked) SignOutOutcome.REVOKED else SignOutOutcome.NOT_REVOKED
     }
-
-    private suspend fun startBrowserFlow(server: ServerAddress): SignInStart =
-        when (val started = loginFlow.start(server)) {
-            is LoginFlowStart.Started -> {
-                pending.set(started.session)
-                SignInStart.OpenBrowser(started.session.loginUrl.toString())
-            }
-            LoginFlowStart.NotSupported -> SignInStart.NotSupported
-            LoginFlowStart.Unreachable -> SignInStart.Unreachable
-        }
 
     private suspend fun save(credentials: AccountCredentials): CloudAccount {
         val server = credentials.server.toString()

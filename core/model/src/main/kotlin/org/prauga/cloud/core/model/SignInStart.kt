@@ -15,4 +15,6 @@ sealed interface SignInStart {
     data object NotSupported : SignInStart
 
     data object NotFound : SignInStart
+
+    data class NeedsPassword(val host: String) : SignInStart
 }

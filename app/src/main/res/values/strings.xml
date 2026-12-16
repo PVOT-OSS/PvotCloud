@@ -141,6 +141,11 @@
     <string name="sign_in_address">Email or server address</string>
     <string name="sign_in_address_hint">you@example.com</string>
     <string name="sign_in_continue">Continue</string>
+    <string name="sign_in_password_message">%1$s has no sign-in page. Enter your user name and password. If your server offers app passwords, use one instead of your main password.</string>
+    <string name="sign_in_login">User name</string>
+    <string name="sign_in_password">Password</string>
+    <string name="sign_in_sign_in">Sign in</string>
+    <string name="sign_in_error_wrong_password">The server didn\'t accept that user name and password.</string>
     <string name="sign_in_waiting_title">Finish signing in</string>
     <string name="sign_in_waiting_message">Sign in on your server\'s page and allow Pvot Cloud. Your password stays with your server; Pvot Cloud gets its own access, which you can remove from your account\'s security settings at any time.</string>
     <string name="sign_in_open_again">Open the sign-in page again</string>

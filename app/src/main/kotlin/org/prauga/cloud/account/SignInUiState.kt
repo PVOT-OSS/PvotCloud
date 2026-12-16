@@ -7,4 +7,7 @@ data class SignInUiState(
     val address: String = "",
     val phase: SignInPhase = SignInPhase.ENTERING,
     val error: SignInError? = null,
+    val host: String? = null,
+    val login: String = "",
+    val password: String = "",
 )

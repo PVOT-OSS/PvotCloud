@@ -75,12 +75,53 @@ class DefaultCloudAccountRepositoryTest {
         }
 
     @Test
-    fun startSignIn_plainWebDav_isNotSupportedYet() =
+    fun startSignIn_plainWebDav_asksForAPassword() =
         runTest(UnconfinedTestDispatcher()) {
             tls.server.enqueue(MockResponse.Builder().code(404).build())
 
             assertThat(testSubject().startSignIn(tls.address.toString()))
-                .isEqualTo(SignInStart.NotSupported)
+                .isEqualTo(SignInStart.NeedsPassword(tls.server.hostName))
+        }
+
+    @Test
+    fun signInWithPassword_onWebDav_savesTheAccountAndItsStorage() =
+        runTest(UnconfinedTestDispatcher()) {
+            val testSubject = testSubject()
+            tls.server.enqueue(MockResponse.Builder().code(404).build())
+            testSubject.startSignIn(tls.address.toString())
+            repeat(2) { tls.server.enqueue(MockResponse.Builder().code(207).body(QUOTA).build()) }
+
+            val outcome = testSubject.signInWithPassword(" john ", "hunter2")
+
+            val account = testSubject.accounts.first().single()
+            assertThat(outcome).isEqualTo(SignInOutcome.SignedIn(account))
+            assertThat(account)
+                .isEqualTo(
+                    CloudAccount(
+                        account.id,
+                        CloudProvider.WEBDAV,
+                        tls.address.toString(),
+                        "john",
+                        null,
+                        null,
+                        CloudStorage(300, 1000, NOW),
+                    )
+                )
+            assertThat(secrets.secrets).isEqualTo(mapOf(account.id to "hunter2"))
+        }
+
+    @Test
+    fun signInWithPassword_wrongPassword_isRefusedAndSavesNothing() =
+        runTest(UnconfinedTestDispatcher()) {
+            val testSubject = testSubject()
+            tls.server.enqueue(MockResponse.Builder().code(404).build())
+            testSubject.startSignIn(tls.address.toString())
+            tls.server.enqueue(MockResponse.Builder().code(401).build())
+
+            assertThat(testSubject.signInWithPassword("john", "wrong"))
+                .isEqualTo(SignInOutcome.Refused)
+            assertThat(testSubject.accounts.first()).isEmpty()
+            assertThat(secrets.secrets).isEqualTo(emptyMap())
         }
 
     @Test
@@ -198,8 +239,10 @@ class DefaultCloudAccountRepositoryTest {
                 }
             ),
             secrets,
-            ServerDiscovery(tls.client, ServerProbe(tls.client, io), io, emptyMap()),
-            NextcloudLoginFlow(tls.client, io, pollInterval = 1.seconds),
+            PendingSignIn(
+                ServerDiscovery(tls.client, ServerProbe(tls.client, io), io, emptyMap()),
+                NextcloudLoginFlow(tls.client, io, pollInterval = 1.seconds),
+            ),
             AccountClientFactory(tls.client),
             Clock.fixed(NOW, ZoneOffset.UTC),
         )
@@ -244,6 +287,10 @@ class DefaultCloudAccountRepositoryTest {
             </d:multistatus>
             """
                 .trimIndent()
+        const val QUOTA =
+            """<d:multistatus xmlns:d="DAV:"><d:response><d:href>/</d:href><d:propstat><d:prop>""" +
+                """<d:quota-used-bytes>300</d:quota-used-bytes><d:quota-available-bytes>700</d:quota-available-bytes>""" +
+                """</d:prop><d:status>HTTP/1.1 200 OK</d:status></d:propstat></d:response></d:multistatus>"""
         const val USER =
             """{"ocs":{"data":{"id":"jane","displayname":"Jane Doe","email":"jane@murena.io",""" +
                 """"quota":{"free":1000,"used":250,"total":1250,"relative":20,"quota":1250}}}}"""

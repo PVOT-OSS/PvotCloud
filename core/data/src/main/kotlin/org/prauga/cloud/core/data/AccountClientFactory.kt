@@ -9,12 +9,13 @@ import org.prauga.cloud.providers.AccountClient
 import org.prauga.cloud.providers.AccountCredentials
 import org.prauga.cloud.providers.ProviderKind
 import org.prauga.cloud.providers.nextcloud.OcsAccountClient
+import org.prauga.cloud.providers.webdav.WebDavAccountClient
 
 class AccountClientFactory @Inject constructor(private val client: OkHttpClient) {
-    fun create(credentials: AccountCredentials): AccountClient? =
+    fun create(credentials: AccountCredentials): AccountClient =
         when (credentials.kind) {
             ProviderKind.NEXTCLOUD,
             ProviderKind.OWNCLOUD -> OcsAccountClient(credentials, client)
-            ProviderKind.WEBDAV -> null
+            ProviderKind.WEBDAV -> WebDavAccountClient(credentials, client)
         }
 }

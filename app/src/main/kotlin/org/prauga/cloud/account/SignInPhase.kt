@@ -7,4 +7,6 @@ enum class SignInPhase {
     ENTERING,
     CHECKING,
     WAITING,
+    PASSWORD,
+    SIGNING_IN,
 }

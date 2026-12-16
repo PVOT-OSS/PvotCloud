@@ -12,4 +12,5 @@ enum class SignInError {
     EXPIRED,
     REFUSED,
     NO_BROWSER,
+    WRONG_PASSWORD,
 }
