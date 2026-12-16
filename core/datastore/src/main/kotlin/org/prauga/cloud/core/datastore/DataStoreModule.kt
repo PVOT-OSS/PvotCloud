@@ -25,4 +25,12 @@ internal object DataStoreModule {
         PreferenceDataStoreFactory.create {
             context.preferencesDataStoreFile("backup_settings")
         }
+
+    @Provides
+    @Singleton
+    @CloudAccounts
+    fun cloudAccounts(@ApplicationContext context: Context): DataStore<Preferences> =
+        PreferenceDataStoreFactory.create {
+            context.preferencesDataStoreFile("cloud_accounts")
+        }
 }
