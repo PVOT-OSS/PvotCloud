@@ -8,5 +8,7 @@ interface AccountClient {
 
     suspend fun storageBreakdown(): ProviderResult<List<StorageItem>>
 
+    suspend fun services(): ProviderResult<List<ServiceSummary>>
+
     suspend fun revoke(): ProviderResult<Unit>
 }

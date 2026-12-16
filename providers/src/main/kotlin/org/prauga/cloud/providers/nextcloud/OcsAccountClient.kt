@@ -16,6 +16,7 @@ import org.prauga.cloud.providers.AccountClient
 import org.prauga.cloud.providers.AccountCredentials
 import org.prauga.cloud.providers.AccountProfile
 import org.prauga.cloud.providers.ProviderResult
+import org.prauga.cloud.providers.ServiceSummary
 import org.prauga.cloud.providers.StorageItem
 import org.prauga.cloud.providers.StorageUsage
 import org.prauga.cloud.providers.fetch
@@ -32,18 +33,25 @@ class OcsAccountClient(
     private val dispatcher: CoroutineDispatcher = Dispatchers.IO,
 ) : AccountClient {
 
-    private val webDav =
-        WebDav(
-            client,
-            Credentials.basic(credentials.loginName, credentials.secret, Charsets.UTF_8),
-            dispatcher,
-        )
+    private val authorization =
+        Credentials.basic(credentials.loginName, credentials.secret, Charsets.UTF_8)
+
+    private val webDav = WebDav(client, authorization, dispatcher)
 
     override suspend fun profile(): ProviderResult<AccountProfile> = user().map { it.toProfile() }
 
     override suspend fun storageBreakdown(): ProviderResult<List<StorageItem>> =
         user().flatMap { user ->
             user.id?.let { folderSizes(it) } ?: ProviderResult.Failed(HTTP_OK)
+        }
+
+    override suspend fun services(): ProviderResult<List<ServiceSummary>> =
+        user().flatMap { user ->
+            val id = user.id ?: return@flatMap ProviderResult.Failed(HTTP_OK)
+            ProviderResult.Success(
+                NextcloudServices(credentials.server, id, client, authorization, webDav, dispatcher)
+                    .all()
+            )
         }
 
     private suspend fun folderSizes(userId: String): ProviderResult<List<StorageItem>> {
@@ -101,7 +109,7 @@ class OcsAccountClient(
             .header("Accept", "application/json")
             .header(
                 "Authorization",
-                Credentials.basic(credentials.loginName, credentials.secret, Charsets.UTF_8),
+                authorization,
             )
 
     private suspend fun <T> call(
