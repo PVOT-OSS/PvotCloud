@@ -17,12 +17,14 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import org.prauga.cloud.account.SignInScreen
 import org.prauga.cloud.apps.AppsScreen
 import org.prauga.cloud.home.HomeScreen
 
 @Composable
 fun AppScaffold(modifier: Modifier = Modifier) {
-    var showApps by rememberSaveable { mutableStateOf(false) }
+    var destination by rememberSaveable { mutableStateOf(Destination.HOME) }
+    val home = { destination = Destination.HOME }
     Scaffold(
         modifier = modifier,
         containerColor = Color.Transparent,
@@ -34,11 +36,21 @@ fun AppScaffold(modifier: Modifier = Modifier) {
                 .padding(top = padding.calculateTopPadding()),
             contentAlignment = Alignment.Center,
         ) {
-            if (showApps) {
-                AppsScreen(onBack = { showApps = false })
-            } else {
-                HomeScreen(onOpenApps = { showApps = true })
+            when (destination) {
+                Destination.HOME ->
+                    HomeScreen(
+                        onOpenApps = { destination = Destination.APPS },
+                        onAddAccount = { destination = Destination.SIGN_IN },
+                    )
+                Destination.APPS -> AppsScreen(onBack = home)
+                Destination.SIGN_IN -> SignInScreen(onBack = home, onSignedIn = home)
             }
         }
     }
+}
+
+private enum class Destination {
+    HOME,
+    APPS,
+    SIGN_IN,
 }

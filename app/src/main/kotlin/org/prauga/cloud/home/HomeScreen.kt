@@ -46,6 +46,7 @@ import org.prauga.cloud.onboarding.OnboardingFlow
 @Composable
 fun HomeScreen(
     onOpenApps: () -> Unit,
+    onAddAccount: () -> Unit,
     modifier: Modifier = Modifier,
     viewModel: HomeViewModel = hiltViewModel(),
 ) {
@@ -61,6 +62,7 @@ fun HomeScreen(
         onSetUp = { settingUp = true },
         onBackUpNow = { askThenBackUp.launch(backupPermissions()) },
         onOpenApps = onOpenApps,
+        onAddAccount = onAddAccount,
         modifier = modifier,
     )
     OnboardingFlow(visible = settingUp, onClose = { settingUp = false })
@@ -73,6 +75,7 @@ private fun HomeContent(
     onSetUp: () -> Unit,
     onBackUpNow: () -> Unit,
     onOpenApps: () -> Unit,
+    onAddAccount: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     when (state) {
@@ -91,6 +94,7 @@ private fun HomeContent(
                 onSetUp = onSetUp,
                 onBackUpNow = onBackUpNow,
                 onOpenApps = onOpenApps,
+                onAddAccount = onAddAccount,
                 modifier = modifier,
             )
     }
@@ -103,11 +107,13 @@ private fun Overview(
     onSetUp: () -> Unit,
     onBackUpNow: () -> Unit,
     onOpenApps: () -> Unit,
+    onAddAccount: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val setUp = overview.location != null && overview.recoveryPhraseSaved
     PvotScreen(modifier.fillMaxSize()) {
         item { Header(Modifier.fillMaxWidth()) }
+        item { AddAccountGroup(onAddAccount, Modifier.fillMaxWidth()) }
         item { StorageCard(overview, Modifier.fillMaxWidth()) }
         item { StatusCard(overview, running, Modifier.fillMaxWidth()) }
         if (!setUp) {
@@ -216,6 +222,20 @@ private fun SettingsGroup(
                         overview.connectedApps,
                     ),
                 onClick = onOpenApps,
+            )
+        }
+    }
+}
+
+@Composable
+private fun AddAccountGroup(onAddAccount: () -> Unit, modifier: Modifier = Modifier) {
+    PvotListGroup(modifier) {
+        item {
+            ValueRow(
+                R.drawable.ic_t_cloud,
+                R.string.home_cloud_account,
+                stringResource(R.string.home_cloud_account_add),
+                onClick = onAddAccount,
             )
         }
     }

@@ -4,6 +4,10 @@
      SPDX-License-Identifier: Apache-2.0
 -->
 <data-extraction-rules>
-    <cloud-backup />
-    <device-transfer />
+    <cloud-backup>
+        <exclude domain="file" path="datastore/cloud_accounts.preferences_pb" />
+    </cloud-backup>
+    <device-transfer>
+        <exclude domain="file" path="datastore/cloud_accounts.preferences_pb" />
+    </device-transfer>
 </data-extraction-rules>

@@ -5,8 +5,9 @@ SPDX-License-Identifier: Apache-2.0
 
 # Pvot Cloud
 
-Encrypted backups of your phone to a folder, SD card or USB drive you choose. No internet permission,
-no account.
+Encrypted backups of your phone to a folder, SD card or USB drive you choose, and one place to see
+your cloud account's storage. Sign in to Murena Workspace, Nextcloud or ownCloud on the server's own
+page; Pvot Cloud talks to no other server and has no account of its own.
 
 Backups use the [restic](https://restic.net) format, so you can check and restore them on a computer
 with your 12-word recovery phrase. Apps can add their own data and sign-ins with the

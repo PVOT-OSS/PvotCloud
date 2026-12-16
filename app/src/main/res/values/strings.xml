@@ -78,6 +78,28 @@
     <string name="home_just_now">Just now</string>
 
     <string name="notification_channel_backups">Backups</string>
+
+    <string name="home_cloud_account">Cloud account</string>
+    <string name="home_cloud_account_add">Sign in</string>
+
+    <string name="sign_in_title">Add a cloud account</string>
+    <string name="sign_in_message">Sign in to see how much storage your cloud has left and what it keeps. Pvot Cloud works with Nextcloud, Murena Workspace, ownCloud and other servers.</string>
+    <string name="sign_in_suggested">Suggested</string>
+    <string name="sign_in_murena">Murena Workspace</string>
+    <string name="sign_in_address">Server address</string>
+    <string name="sign_in_address_hint">cloud.example.com</string>
+    <string name="sign_in_continue">Continue</string>
+    <string name="sign_in_waiting_title">Finish signing in</string>
+    <string name="sign_in_waiting_message">Sign in on your server\'s page and allow Pvot Cloud. Your password stays with your server; Pvot Cloud gets its own access, which you can remove from your account\'s security settings at any time.</string>
+    <string name="sign_in_open_again">Open the sign-in page again</string>
+    <string name="sign_in_cancel">Cancel</string>
+    <string name="sign_in_error_address">Enter a server address that starts with https, or just its name, such as cloud.example.com.</string>
+    <string name="sign_in_error_unreachable">Pvot Cloud can\'t reach that server. Check the address and your connection.</string>
+    <string name="sign_in_error_maintenance">That server is under maintenance. Try again later.</string>
+    <string name="sign_in_error_not_supported">That server doesn\'t offer a sign-in page Pvot Cloud can use yet.</string>
+    <string name="sign_in_error_expired">The sign-in page timed out. Try again.</string>
+    <string name="sign_in_error_refused">The server didn\'t give Pvot Cloud access. Try again.</string>
+    <string name="sign_in_error_no_browser">Install or turn on a web browser to sign in.</string>
     <string name="notification_backing_up">Backing up</string>
     <plurals name="notification_progress">
         <item quantity="one">%1$d of %2$d file · %3$s of %4$s</item>

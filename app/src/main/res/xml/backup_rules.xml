@@ -3,4 +3,6 @@
      SPDX-FileCopyrightText: 2026 Saalim Quadri <danascape@gmail.com>
      SPDX-License-Identifier: Apache-2.0
 -->
-<full-backup-content />
+<full-backup-content>
+    <exclude domain="file" path="datastore/cloud_accounts.preferences_pb" />
+</full-backup-content>

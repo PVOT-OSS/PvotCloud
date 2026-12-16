@@ -5,14 +5,14 @@ SPDX-License-Identifier: Apache-2.0
 
 # Privacy Policy — Pvot Cloud
 
-_Effective 27 November 2026_
+_Effective 16 December 2026_
 
 Pvot Cloud (package `org.prauga.cloud`) is an app published by Saalim Quadri for PVOT-OSS. This
 policy explains what the app does with your data.
 
-**In short: the app has no accounts, no ads, no analytics and no tracking. It has no internet
-permission. It copies your data only to the folder or drive you choose, encrypted with a recovery
-phrase that only you hold.**
+**In short: the app has no ads, no analytics and no tracking, and no account of its own. It copies
+your backups only to the folder or drive you choose, encrypted with a recovery phrase that only you
+hold. If you sign in to a cloud account of yours, the app talks only to that account's server.**
 
 ## What the app stores
 
@@ -22,7 +22,26 @@ phrase that only you hold.**
 - In the folder you chose: an encrypted backup in the open restic format. Without your recovery
   phrase nobody, including us, can read it.
 
+## Cloud accounts
+
+You can sign in to a cloud account you already have, such as Murena Workspace or another Nextcloud
+or ownCloud server. You sign in on your server's own page in a browser tab, so Pvot Cloud never sees
+your password. The server gives Pvot Cloud an app password of its own, which you can remove from
+your account's security settings at any time; signing out in Pvot Cloud removes it too.
+
+Pvot Cloud then asks that server for your name, email address and how much storage your account
+uses and has left, and shows them on your phone. It sends nothing from your phone to the server
+other than these requests, and contacts no other server. The server address, your login name, your
+name, email address and storage figures are kept on your phone. The app password is stored
+encrypted with a key kept in the phone's secure hardware (Android Keystore) and is excluded from
+Android's device backup.
+
+Your cloud provider's own privacy policy covers what it does with your account.
+
 ## Permissions
+
+- **Network access** (`INTERNET`): to reach the servers of the cloud accounts you sign in to. Your
+  backups are not sent over the network.
 
 - **Photos and videos** (`READ_MEDIA_IMAGES`, `READ_MEDIA_VIDEO`, `READ_MEDIA_VISUAL_USER_SELECTED`,
   or `READ_EXTERNAL_STORAGE` on Android 12 and older): to back up your photos and videos. If you
