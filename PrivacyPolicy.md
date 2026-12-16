@@ -36,6 +36,10 @@ name, email address and storage figures are kept on your phone. The app password
 encrypted with a key kept in the phone's secure hardware (Android Keystore) and is excluded from
 Android's device backup.
 
+Signed-in accounts also appear under your phone's account settings with your email address, so
+you can see and remove them there; removing one signs it out of Pvot Cloud. The app password is
+not stored there.
+
 Your cloud provider's own privacy policy covers what it does with your account.
 
 ## Permissions

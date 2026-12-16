@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -23,10 +24,16 @@ import org.prauga.cloud.apps.AppsScreen
 import org.prauga.cloud.home.HomeScreen
 
 @Composable
-fun AppScaffold(modifier: Modifier = Modifier) {
+fun AppScaffold(addAccount: Boolean, onShowAddAccount: () -> Unit, modifier: Modifier = Modifier) {
     var destination by rememberSaveable { mutableStateOf(Destination.HOME) }
     var accountId by rememberSaveable { mutableStateOf<String?>(null) }
     val home = { destination = Destination.HOME }
+    LaunchedEffect(addAccount) {
+        if (addAccount) {
+            destination = Destination.SIGN_IN
+            onShowAddAccount()
+        }
+    }
     Scaffold(
         modifier = modifier,
         containerColor = Color.Transparent,
