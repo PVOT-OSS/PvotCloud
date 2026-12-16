@@ -18,6 +18,7 @@ import org.junit.After
 import org.junit.Before
 import org.junit.Test
 import org.prauga.cloud.core.data.CloudAccountRepository
+import org.prauga.cloud.core.data.PhotoSyncScheduler
 import org.prauga.cloud.core.model.CloudAccount
 import org.prauga.cloud.core.model.CloudProvider
 import org.prauga.cloud.core.model.CloudResult
@@ -59,7 +60,11 @@ class AccountViewModelTest {
 
         override suspend fun services(accountId: String) = services
 
-        override suspend fun setPhotosEnabled(accountId: String, enabled: Boolean) = Unit
+        var photos: Boolean? = null
+
+        override suspend fun setPhotosEnabled(accountId: String, enabled: Boolean) {
+            photos = enabled
+        }
 
         override suspend fun signOut(accountId: String): SignOutOutcome {
             stored.value = emptyList()
@@ -68,6 +73,14 @@ class AccountViewModelTest {
     }
 
     private val repository = FakeRepository()
+    private val scheduler =
+        object : PhotoSyncScheduler {
+            var requests = 0
+
+            override fun syncNow() {
+                requests++
+            }
+        }
 
     @Before
     fun setUp() {
@@ -81,7 +94,7 @@ class AccountViewModelTest {
 
     @Test
     fun opens_refreshesTheAccountAndLoadsItsBreakdown() = runTest {
-        val testSubject = AccountViewModel(ACCOUNT.id, repository)
+        val testSubject = AccountViewModel(ACCOUNT.id, repository, scheduler)
 
         testSubject.state.test {
             assertThat(expectMostRecentItem())
@@ -95,7 +108,7 @@ class AccountViewModelTest {
     @Test
     fun unreachableServer_offersARetry() = runTest {
         repository.breakdown = CloudResult.Unreachable
-        val testSubject = AccountViewModel(ACCOUNT.id, repository)
+        val testSubject = AccountViewModel(ACCOUNT.id, repository, scheduler)
 
         testSubject.state.test {
             assertThat(expectMostRecentItem().breakdown).isEqualTo(Loadable.Unavailable)
@@ -110,13 +123,33 @@ class AccountViewModelTest {
     @Test
     fun signOut_reportsWhetherTheServerRevokedAccess() = runTest {
         repository.signOut = SignOutOutcome.NOT_REVOKED
-        val testSubject = AccountViewModel(ACCOUNT.id, repository)
+        val testSubject = AccountViewModel(ACCOUNT.id, repository, scheduler)
 
         testSubject.effect.test {
             testSubject.onEvent(AccountEvent.SignOut)
 
             assertThat(awaitItem()).isEqualTo(AccountEffect.SignedOut(revoked = false))
         }
+    }
+
+    @Test
+    fun turningPhotosOn_savesItAndStartsAnUpload() = runTest {
+        val testSubject = AccountViewModel(ACCOUNT.id, repository, scheduler)
+
+        testSubject.onEvent(AccountEvent.SetPhotos(true))
+
+        assertThat(repository.photos).isEqualTo(true)
+        assertThat(scheduler.requests).isEqualTo(1)
+    }
+
+    @Test
+    fun turningPhotosOff_startsNoUpload() = runTest {
+        val testSubject = AccountViewModel(ACCOUNT.id, repository, scheduler)
+
+        testSubject.onEvent(AccountEvent.SetPhotos(false))
+
+        assertThat(repository.photos).isEqualTo(false)
+        assertThat(scheduler.requests).isEqualTo(0)
     }
 
     private companion object {

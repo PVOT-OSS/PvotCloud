@@ -7,4 +7,6 @@ sealed interface AccountEvent {
     data object Retry : AccountEvent
 
     data object SignOut : AccountEvent
+
+    data class SetPhotos(val enabled: Boolean) : AccountEvent
 }

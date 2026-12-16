@@ -45,6 +45,12 @@ Signed-in accounts also appear under your phone's account settings with your ema
 you can see and remove them there; removing one signs it out of Pvot Cloud. The app password is
 not stored there.
 
+If you turn on **Photos** for an account, Pvot Cloud uploads your photos and videos to a Photos
+folder in that account as ordinary files, so you can see them in your provider's apps and website.
+These copies are **not** encrypted by Pvot Cloud: your provider can read them, as with any file you
+store there. While Photos is on, photos and videos are left out of the encrypted backup. Pvot Cloud
+never deletes or changes files on the server; turning Photos off only stops new uploads.
+
 Your cloud provider's own privacy policy covers what it does with your account.
 
 ## Permissions

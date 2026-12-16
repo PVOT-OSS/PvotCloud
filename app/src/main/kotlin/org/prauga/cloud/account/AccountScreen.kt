@@ -8,6 +8,8 @@ import android.content.Context
 import android.text.format.Formatter
 import android.widget.Toast
 import androidx.activity.compose.BackHandler
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.annotation.DrawableRes
 import androidx.browser.customtabs.CustomTabsIntent
 import androidx.compose.foundation.layout.Arrangement
@@ -37,9 +39,6 @@ import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.prauga.pvot.coreui.PvotLoadingContent
 import com.prauga.pvot.designsystem.components.PvotCard
-import com.prauga.pvot.designsystem.components.PvotDialog
-import com.prauga.pvot.designsystem.components.PvotDialogAction
-import com.prauga.pvot.designsystem.components.PvotDialogActionStyle
 import com.prauga.pvot.designsystem.components.PvotSubScreen
 import com.prauga.pvot.designsystem.components.button.PvotButton
 import com.prauga.pvot.designsystem.components.button.PvotButtonStyle
@@ -68,6 +67,10 @@ fun AccountScreen(
     val context = LocalContext.current
     var confirming by rememberSaveable { mutableStateOf(false) }
     var notRevoked by rememberSaveable { mutableStateOf(false) }
+    val askThenSyncPhotos =
+        rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) {
+            viewModel.onEvent(AccountEvent.SetPhotos(true))
+        }
     LaunchedEffect(viewModel) {
         viewModel.effect.collect { effect ->
             when (effect) {
@@ -83,40 +86,22 @@ fun AccountScreen(
         onSignInAgain = onSignInAgain,
         onOpenWeb = { url -> openInTab(context, url) },
         onSignOut = { confirming = true },
+        onPhotos = { enabled ->
+            if (enabled) askThenSyncPhotos.launch(photoPermissions())
+            else viewModel.onEvent(AccountEvent.SetPhotos(false))
+        },
         modifier = modifier,
     )
-    PvotDialog(
-        visible = confirming,
-        onDismissRequest = { confirming = false },
-        title = stringResource(R.string.account_sign_out_title),
-        message = stringResource(R.string.account_sign_out_message),
-        destructive = true,
-    ) {
-        PvotDialogAction(
-            label = stringResource(R.string.account_sign_out),
-            onClick = {
-                confirming = false
-                viewModel.onEvent(AccountEvent.SignOut)
-            },
-            style = PvotDialogActionStyle.Destructive,
-        )
-        PvotDialogAction(
-            label = stringResource(R.string.account_keep),
-            onClick = { confirming = false },
-        )
-    }
-    PvotDialog(
-        visible = notRevoked,
-        onDismissRequest = onBack,
-        title = stringResource(R.string.account_not_revoked_title),
-        message = stringResource(R.string.account_not_revoked_message),
-    ) {
-        PvotDialogAction(
-            label = stringResource(R.string.account_done),
-            onClick = onBack,
-            style = PvotDialogActionStyle.Primary,
-        )
-    }
+    SignOutDialogs(
+        confirming = confirming,
+        notRevoked = notRevoked,
+        onDismiss = { confirming = false },
+        onConfirm = {
+            confirming = false
+            viewModel.onEvent(AccountEvent.SignOut)
+        },
+        onDone = onBack,
+    )
 }
 
 @Composable
@@ -127,6 +112,7 @@ private fun AccountContent(
     onSignInAgain: () -> Unit,
     onOpenWeb: (String) -> Unit,
     onSignOut: () -> Unit,
+    onPhotos: (Boolean) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val account = state.account
@@ -144,6 +130,14 @@ private fun AccountContent(
             item {
                 ServicesGrid(state, account.server.toUri().host.orEmpty(), Modifier.fillMaxWidth())
             }
+        }
+        item {
+            PhotosGroup(
+                account.photos,
+                account.server.toUri().host.orEmpty(),
+                onPhotos,
+                Modifier.fillMaxWidth(),
+            )
         }
         item { StorageSummary(account, state.breakdown, Modifier.fillMaxWidth()) }
         item { LargestItems(state.breakdown, onRetry, onSignInAgain, Modifier.fillMaxWidth()) }

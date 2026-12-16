@@ -20,6 +20,7 @@ import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import org.prauga.cloud.core.data.CloudAccountRepository
+import org.prauga.cloud.core.data.PhotoSyncScheduler
 import org.prauga.cloud.core.model.CloudServiceSummary
 import org.prauga.cloud.core.model.SignOutOutcome
 import org.prauga.cloud.core.model.StorageEntry
@@ -30,6 +31,7 @@ class AccountViewModel
 constructor(
     @Assisted private val accountId: String,
     private val repository: CloudAccountRepository,
+    private val photoSync: PhotoSyncScheduler,
 ) : ViewModel() {
     private val breakdown = MutableStateFlow<Loadable<List<StorageEntry>>>(Loadable.Loading)
     private val services = MutableStateFlow<Loadable<List<CloudServiceSummary>>>(Loadable.Loading)
@@ -65,6 +67,7 @@ constructor(
         when (event) {
             AccountEvent.Retry -> load()
             AccountEvent.SignOut -> signOut()
+            is AccountEvent.SetPhotos -> setPhotos(event.enabled)
         }
     }
 
@@ -75,6 +78,13 @@ constructor(
             repository.refresh(accountId)
             launch { services.value = repository.services(accountId).toLoadable() }
             breakdown.value = repository.storageBreakdown(accountId).toLoadable()
+        }
+    }
+
+    private fun setPhotos(enabled: Boolean) {
+        viewModelScope.launch {
+            repository.setPhotosEnabled(accountId, enabled)
+            if (enabled) photoSync.syncNow()
         }
     }
 

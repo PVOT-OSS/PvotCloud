@@ -86,6 +86,12 @@
     <string name="home_just_now">Just now</string>
 
     <string name="notification_channel_backups">Backups</string>
+    <string name="notification_channel_photos">Photo uploads</string>
+    <string name="notification_uploading_photos">Uploading photos…</string>
+    <plurals name="notification_photos">
+        <item quantity="one">%1$d of %2$d photo or video</item>
+        <item quantity="other">%1$d of %2$d photos and videos</item>
+    </plurals>
 
     <string name="home_cloud_account">Cloud account</string>
     <string name="home_cloud_account_add">Sign in</string>
@@ -95,6 +101,10 @@
     <string name="home_account_signed_out">Sign in again to see this account.</string>
 
     <string name="account_title">Account</string>
+    <string name="account_sync_with">Sync with %1$s</string>
+    <string name="account_photos_off">Upload your photos and videos to %1$s so you can see them there. They are then kept out of the encrypted backup.</string>
+    <string name="account_photos_waiting">Waiting to upload</string>
+    <string name="account_photos_on">%1$d of %2$d uploaded · %3$s</string>
     <string name="account_saved_to">Saved to %1$s</string>
     <string name="service_photos">Photos</string>
     <string name="service_documents">Documents</string>
