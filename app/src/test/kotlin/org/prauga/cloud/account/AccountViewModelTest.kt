@@ -59,6 +59,8 @@ class AccountViewModelTest {
 
         override suspend fun services(accountId: String) = services
 
+        override suspend fun setPhotosEnabled(accountId: String, enabled: Boolean) = Unit
+
         override suspend fun signOut(accountId: String): SignOutOutcome {
             stored.value = emptyList()
             return signOut

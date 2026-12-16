@@ -25,7 +25,7 @@ class MediaStoreSource(private val context: Context) {
 
     fun tree(items: List<MediaItem>): SourceDirectory = MediaTree.build(ROOT_NAME, items, ::open)
 
-    private fun open(item: MediaItem): InputStream {
+    fun open(item: MediaItem): InputStream {
         val collection = if (item.video) VIDEOS else IMAGES
         var uri = ContentUris.withAppendedId(collection, item.id)
         if (

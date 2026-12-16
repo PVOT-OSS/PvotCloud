@@ -30,5 +30,7 @@ interface CloudAccountRepository {
 
     suspend fun services(accountId: String): CloudResult<List<CloudServiceSummary>>
 
+    suspend fun setPhotosEnabled(accountId: String, enabled: Boolean)
+
     suspend fun signOut(accountId: String): SignOutOutcome
 }

@@ -17,6 +17,7 @@ import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withContext
 import org.prauga.cloud.core.datastore.BackupSettingsDataSource
+import org.prauga.cloud.core.datastore.CloudAccountsDataSource
 import org.prauga.cloud.core.keys.RecoveryPhraseStore
 import org.prauga.cloud.core.model.AppRecord
 import org.prauga.cloud.core.model.BackupCategory
@@ -50,6 +51,7 @@ constructor(
     private val phraseStore: RecoveryPhraseStore,
     private val appBackup: AppBackup,
     private val backends: BackupBackends,
+    private val cloudAccounts: CloudAccountsDataSource,
     @IoDispatcher private val ioDispatcher: CoroutineDispatcher,
 ) {
 
@@ -108,7 +110,8 @@ constructor(
             }
         val roots = mutableListOf<SourceEntry>()
         val counts = mutableMapOf<BackupCategory, CategoryCount>()
-        if (BackupCategory.PHOTOS in categories && canReadMedia()) {
+        val photosInCloud = cloudAccounts.accounts.first().any { it.photos.enabled }
+        if (BackupCategory.PHOTOS in categories && !photosInCloud && canReadMedia()) {
             val media = MediaStoreSource(context)
             val items = media.items()
             roots += media.tree(items)

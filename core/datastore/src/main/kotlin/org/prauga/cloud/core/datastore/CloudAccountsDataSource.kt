@@ -62,6 +62,19 @@ constructor(@CloudAccounts private val dataStore: DataStore<Preferences>) {
         }
     }
 
+    suspend fun setPhotosEnabled(id: String, enabled: Boolean) {
+        dataStore.edit { preferences ->
+            if (id in preferences[IDS].orEmpty()) preferences.writePhotosEnabled(id, enabled)
+        }
+    }
+
+    suspend fun recordPhotoSync(id: String, at: Instant, uploaded: Int, total: Int) {
+        dataStore.edit { preferences ->
+            if (id in preferences[IDS].orEmpty())
+                preferences.writePhotoSync(id, at, uploaded, total)
+        }
+    }
+
     suspend fun remove(id: String) {
         dataStore.edit { preferences ->
             preferences[IDS] = preferences[IDS].orEmpty() - id
@@ -84,6 +97,7 @@ constructor(@CloudAccounts private val dataStore: DataStore<Preferences>) {
                 displayName = preferences[nameKey(id)],
                 email = preferences[emailKey(id)],
                 storage = storage(preferences, id),
+                photos = preferences.readPhotoSync(id),
             )
         }
     }
@@ -145,6 +159,6 @@ constructor(@CloudAccounts private val dataStore: DataStore<Preferences>) {
                 usedKey(id),
                 totalKey(id),
                 checkedKey(id),
-            )
+            ) + photoKeys(id)
     }
 }

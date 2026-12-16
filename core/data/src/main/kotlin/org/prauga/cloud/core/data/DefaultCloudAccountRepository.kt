@@ -105,6 +105,9 @@ constructor(
         }
     }
 
+    override suspend fun setPhotosEnabled(accountId: String, enabled: Boolean) =
+        source.setPhotosEnabled(accountId, enabled)
+
     override suspend fun signOut(accountId: String): SignOutOutcome {
         val revoked =
             accountClients.forAccount(accountId)?.revoke().let {

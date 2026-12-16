@@ -11,4 +11,5 @@ data class CloudAccount(
     val displayName: String?,
     val email: String?,
     val storage: CloudStorage?,
+    val photos: PhotoSync = PhotoSync(),
 )

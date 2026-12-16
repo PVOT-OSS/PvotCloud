@@ -35,5 +35,7 @@ class FakeCloudAccountRepository(initial: List<CloudAccount> = emptyList()) :
     override suspend fun services(accountId: String): CloudResult<List<CloudServiceSummary>> =
         CloudResult.Failed
 
+    override suspend fun setPhotosEnabled(accountId: String, enabled: Boolean) = Unit
+
     override suspend fun signOut(accountId: String): SignOutOutcome = SignOutOutcome.REVOKED
 }

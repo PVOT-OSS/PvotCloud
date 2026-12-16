@@ -7,6 +7,7 @@ import androidx.datastore.preferences.core.PreferenceDataStoreFactory
 import assertk.assertThat
 import assertk.assertions.containsExactly
 import assertk.assertions.isEmpty
+import assertk.assertions.isEqualTo
 import java.time.Instant
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.first
@@ -19,6 +20,7 @@ import org.junit.rules.TemporaryFolder
 import org.prauga.cloud.core.model.CloudAccount
 import org.prauga.cloud.core.model.CloudProvider
 import org.prauga.cloud.core.model.CloudStorage
+import org.prauga.cloud.core.model.PhotoSync
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class CloudAccountsDataSourceTest {
@@ -70,6 +72,31 @@ class CloudAccountsDataSourceTest {
             testSubject.updateProfile(FIRST.id, "Jane", null, CloudStorage(1, 2, Instant.EPOCH))
 
             assertThat(testSubject.accounts.first()).isEmpty()
+        }
+
+    @Test
+    fun photoSync_isRememberedAndForgottenWithTheAccount() =
+        runTest(UnconfinedTestDispatcher()) {
+            val testSubject = testSubject(this)
+            testSubject.add(FIRST, Instant.EPOCH)
+
+            testSubject.setPhotosEnabled(FIRST.id, true)
+            testSubject.recordPhotoSync(FIRST.id, Instant.ofEpochMilli(5), uploaded = 3, total = 4)
+
+            assertThat(testSubject.accounts.first().single().photos)
+                .isEqualTo(
+                    PhotoSync(
+                        enabled = true,
+                        syncedAt = Instant.ofEpochMilli(5),
+                        uploaded = 3,
+                        total = 4,
+                    )
+                )
+
+            testSubject.remove(FIRST.id)
+            testSubject.add(FIRST, Instant.EPOCH)
+
+            assertThat(testSubject.accounts.first().single().photos).isEqualTo(PhotoSync())
         }
 
     @Test
