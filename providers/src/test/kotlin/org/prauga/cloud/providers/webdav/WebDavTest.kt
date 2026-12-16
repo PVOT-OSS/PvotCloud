@@ -48,6 +48,32 @@ class WebDavTest {
     }
 
     @Test
+    fun search_matchesAnyOfTheContentTypesBelowTheScope() = runTest {
+        tls.server.enqueue(MockResponse.Builder().code(207).body(EMPTY).build())
+
+        webDav()
+            .search(
+                tls.address.resolve("dav/"),
+                "/files/jane & co",
+                listOf("image/%", "video/%"),
+                listOf(DavProperty.CONTENT_LENGTH),
+            )
+
+        val request = tls.server.takeRequest()
+        assertThat(request.method).isEqualTo("SEARCH")
+        assertThat(request.body?.utf8())
+            .isEqualTo(
+                "<?xml version=\"1.0\" encoding=\"utf-8\"?><n0:searchrequest xmlns:n0=\"DAV:\"><n0:basicsearch>" +
+                    "<n0:select><n0:prop><n0:getcontentlength/></n0:prop></n0:select>" +
+                    "<n0:from><n0:scope><n0:href>/files/jane &amp; co</n0:href><n0:depth>infinity</n0:depth></n0:scope></n0:from>" +
+                    "<n0:where><n0:or>" +
+                    "<n0:like><n0:prop><n0:getcontenttype/></n0:prop><n0:literal>image/%</n0:literal></n0:like>" +
+                    "<n0:like><n0:prop><n0:getcontenttype/></n0:prop><n0:literal>video/%</n0:literal></n0:like>" +
+                    "</n0:or></n0:where><n0:orderby/></n0:basicsearch></n0:searchrequest>"
+            )
+    }
+
+    @Test
     fun propfind_unauthorized_isSignedOut() = runTest {
         tls.server.enqueue(MockResponse.Builder().code(401).build())
 
