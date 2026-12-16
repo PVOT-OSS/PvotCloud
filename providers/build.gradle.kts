@@ -4,14 +4,15 @@
 plugins {
     alias(libs.plugins.pvot.jvm.library)
     alias(libs.plugins.kotlin.serialization)
+    `java-test-fixtures`
 }
 
 dependencies {
     api(libs.okhttp)
     api(libs.kotlinx.coroutines.core)
     implementation(libs.kotlinx.serialization.json)
-    testImplementation(libs.okhttp.mockwebserver)
-    testImplementation(libs.okhttp.tls)
+    testFixturesApi(libs.okhttp.mockwebserver)
+    testFixturesImplementation(libs.okhttp.tls)
     testImplementation(libs.kotlinx.coroutines.test)
     testImplementation(libs.assertk)
 }

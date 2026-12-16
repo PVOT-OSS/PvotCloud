@@ -30,7 +30,7 @@ class TlsServer : AutoCloseable {
             .build()
 
     val address: ServerAddress
-        get() = ServerAddress(server.url("/"))
+        get() = requireNotNull(ServerAddress.parse(server.url("/").toString()))
 
     fun start() = server.start()
 
