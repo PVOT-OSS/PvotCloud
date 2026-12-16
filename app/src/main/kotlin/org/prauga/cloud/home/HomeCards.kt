@@ -54,7 +54,7 @@ internal fun StorageCard(overview: BackupOverview, modifier: Modifier = Modifier
         ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(
-                    text = stringResource(R.string.home_storage),
+                    text = stringResource(R.string.home_backup_location),
                     style = MaterialTheme.typography.titleMedium,
                     modifier = Modifier.weight(1f),
                 )

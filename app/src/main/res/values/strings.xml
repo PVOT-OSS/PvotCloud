@@ -7,6 +7,7 @@
     <string name="app_name">Pvot Cloud</string>
 
     <string name="home_storage">Storage</string>
+    <string name="home_backup_location">Backup location</string>
     <string name="home_storage_none">No location chosen</string>
     <string name="home_storage_used">%1$s of %2$s</string>
     <string name="home_status_never">Not backed up yet</string>
