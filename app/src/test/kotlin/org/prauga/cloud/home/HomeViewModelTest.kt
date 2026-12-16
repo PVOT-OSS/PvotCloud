@@ -155,7 +155,7 @@ class HomeViewModelTest {
         var requests = 0
         override val running: Flow<RunProgress?> = progress
 
-        override fun backUpNow() {
+        override fun backUpNow(needsNetwork: Boolean) {
             requests++
         }
     }

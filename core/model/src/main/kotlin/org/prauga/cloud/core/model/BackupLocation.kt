@@ -7,4 +7,5 @@ data class BackupLocation(
     val name: String,
     val usedBytes: Long? = null,
     val totalBytes: Long? = null,
+    val onNetwork: Boolean = false,
 )

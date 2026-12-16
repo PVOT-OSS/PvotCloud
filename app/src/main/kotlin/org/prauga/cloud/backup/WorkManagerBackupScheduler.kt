@@ -4,7 +4,9 @@
 package org.prauga.cloud.backup
 
 import android.content.Context
+import androidx.work.Constraints
 import androidx.work.ExistingWorkPolicy
+import androidx.work.NetworkType
 import androidx.work.OneTimeWorkRequestBuilder
 import androidx.work.OutOfQuotaPolicy
 import androidx.work.WorkInfo
@@ -37,10 +39,12 @@ class WorkManagerBackupScheduler @Inject constructor(@ApplicationContext context
             }
         }
 
-    override fun backUpNow() {
+    override fun backUpNow(needsNetwork: Boolean) {
+        val network = if (needsNetwork) NetworkType.CONNECTED else NetworkType.NOT_REQUIRED
         val request =
             OneTimeWorkRequestBuilder<BackupWorker>()
                 .setExpedited(OutOfQuotaPolicy.RUN_AS_NON_EXPEDITED_WORK_REQUEST)
+                .setConstraints(Constraints.Builder().setRequiredNetworkType(network).build())
                 .build()
         workManager.enqueueUniqueWork(WORK_NAME, ExistingWorkPolicy.KEEP, request)
     }

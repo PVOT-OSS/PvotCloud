@@ -11,6 +11,7 @@ import org.prauga.cloud.core.model.BackupCategory
 import org.prauga.cloud.core.model.BackupLocation
 import org.prauga.cloud.core.model.BackupOverview
 import org.prauga.cloud.core.model.CategoryStatus
+import org.prauga.cloud.core.model.SavedLocation
 
 class SettingsBackupStatusRepository @Inject constructor(dataSource: BackupSettingsDataSource) :
     BackupStatusRepository {
@@ -19,7 +20,10 @@ class SettingsBackupStatusRepository @Inject constructor(dataSource: BackupSetti
         dataSource.settings.map { settings ->
             BackupOverview.notSetUp()
                 .copy(
-                    location = settings.location?.let { BackupLocation(it.name) },
+                    location =
+                        settings.location?.let {
+                            BackupLocation(it.name, onNetwork = it is SavedLocation.Cloud)
+                        },
                     categories =
                         BackupCategory.entries
                             .filter { it in settings.categories }

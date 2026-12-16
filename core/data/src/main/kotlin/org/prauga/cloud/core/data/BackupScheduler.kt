@@ -9,5 +9,5 @@ import org.prauga.cloud.core.model.RunProgress
 interface BackupScheduler {
     val running: Flow<RunProgress?>
 
-    fun backUpNow()
+    fun backUpNow(needsNetwork: Boolean)
 }

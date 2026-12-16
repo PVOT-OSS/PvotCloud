@@ -63,7 +63,12 @@ constructor(
     fun onEvent(event: HomeEvent) {
         when (event) {
             HomeEvent.Retry -> attempt.value++
-            HomeEvent.BackUpNow -> scheduler.backUpNow()
+            HomeEvent.BackUpNow ->
+                scheduler.backUpNow(
+                    needsNetwork =
+                        (state.value as? UiState.Success)?.data?.overview?.location?.onNetwork ==
+                            true
+                )
             HomeEvent.RefreshAccounts -> refreshAccounts()
         }
     }
