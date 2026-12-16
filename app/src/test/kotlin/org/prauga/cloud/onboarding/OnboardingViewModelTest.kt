@@ -40,9 +40,14 @@ class OnboardingViewModelTest {
         override suspend fun chooseLocation(treeUri: String): SavedLocation? =
             if (refuse) null
             else
-                SavedLocation(treeUri, "SanDisk").also {
+                SavedLocation.Folder(treeUri, "SanDisk").also {
                     stored.value = stored.value.copy(location = it)
                 }
+
+        override suspend fun chooseCloud(accountId: String): SavedLocation? =
+            SavedLocation.Cloud(accountId, "jane@murena.io").also {
+                stored.value = stored.value.copy(location = it)
+            }
 
         override suspend fun setCategories(categories: Set<BackupCategory>) {
             stored.value = stored.value.copy(categories = categories)

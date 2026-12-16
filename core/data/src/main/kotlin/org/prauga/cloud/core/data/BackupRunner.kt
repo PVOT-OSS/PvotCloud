@@ -6,7 +6,6 @@ package org.prauga.cloud.core.data
 import android.Manifest
 import android.content.Context
 import android.content.pm.PackageManager
-import android.net.Uri
 import android.os.Build
 import dagger.hilt.android.qualifiers.ApplicationContext
 import java.io.File
@@ -27,6 +26,7 @@ import org.prauga.cloud.core.model.BackupSettings
 import org.prauga.cloud.core.model.CategoryCount
 import org.prauga.cloud.core.model.RunProgress
 import org.prauga.cloud.core.model.RunResult
+import org.prauga.cloud.repo.Backend
 import org.prauga.cloud.repo.FileType
 import org.prauga.cloud.repo.Repository
 import org.prauga.cloud.repo.RepositoryException
@@ -40,8 +40,6 @@ import org.prauga.cloud.sdk.ResultCode
 import org.prauga.cloud.sdk.host.AppBackup
 import org.prauga.cloud.sdk.host.AppResult
 import org.prauga.cloud.sources.MediaStoreSource
-import org.prauga.cloud.storage.SafBackend
-import org.prauga.cloud.storage.SafDocumentTree
 
 class BackupRunner
 @Inject
@@ -50,6 +48,7 @@ constructor(
     private val settings: BackupSettingsDataSource,
     private val phraseStore: RecoveryPhraseStore,
     private val appBackup: AppBackup,
+    private val backends: BackupBackends,
     @IoDispatcher private val ioDispatcher: CoroutineDispatcher,
 ) {
 
@@ -63,12 +62,10 @@ constructor(
             }
             val failure =
                 try {
-                    return@withContext backUp(
-                        Uri.parse(location.uri),
-                        words.joinToString(" "),
-                        current,
-                        onProgress,
-                    )
+                    val backend =
+                        backends.forLocation(location)
+                            ?: return@withContext failed(BackupFailure.ACCOUNT_SIGNED_OUT)
+                    return@withContext backUp(backend, words.joinToString(" "), current, onProgress)
                 } catch (_: SecurityException) {
                     BackupFailure.LOCATION_UNAVAILABLE
                 } catch (_: IOException) {
@@ -78,18 +75,21 @@ constructor(
                 } catch (_: RepositoryException) {
                     BackupFailure.DAMAGED_REPOSITORY
                 }
-            settings.recordFailure(Instant.now())
-            RunResult.Failure(failure)
+            failed(failure)
         }
 
+    private suspend fun failed(failure: BackupFailure): RunResult {
+        settings.recordFailure(Instant.now())
+        return RunResult.Failure(failure)
+    }
+
     private suspend fun backUp(
-        treeUri: Uri,
+        backend: Backend,
         password: String,
         current: BackupSettings,
         onProgress: (RunProgress) -> Unit,
     ): RunResult {
         val categories = current.categories
-        val backend = SafBackend(SafDocumentTree(context.contentResolver, treeUri))
         val compressor = ZstdCompressor()
         val repository =
             if (backend.exists(FileType.CONFIG, RepositoryLayout.CONFIG_NAME)) {

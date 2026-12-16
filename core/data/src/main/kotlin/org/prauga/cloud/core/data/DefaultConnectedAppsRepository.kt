@@ -4,7 +4,6 @@
 package org.prauga.cloud.core.data
 
 import android.content.Context
-import android.net.Uri
 import dagger.hilt.android.qualifiers.ApplicationContext
 import java.io.File
 import java.io.IOException
@@ -24,6 +23,7 @@ import org.prauga.cloud.core.model.AppRestoreOutcome
 import org.prauga.cloud.core.model.AppRestoreResult
 import org.prauga.cloud.core.model.ConnectedApp
 import org.prauga.cloud.core.model.IncludedApp
+import org.prauga.cloud.repo.Backend
 import org.prauga.cloud.repo.Id
 import org.prauga.cloud.repo.Repository
 import org.prauga.cloud.repo.RepositoryException
@@ -35,8 +35,6 @@ import org.prauga.cloud.repo.tree.NodeType
 import org.prauga.cloud.sdk.ResultCode
 import org.prauga.cloud.sdk.host.AgentDiscovery
 import org.prauga.cloud.sdk.host.AppBackup
-import org.prauga.cloud.storage.SafBackend
-import org.prauga.cloud.storage.SafDocumentTree
 
 @Singleton
 class DefaultConnectedAppsRepository
@@ -47,6 +45,7 @@ constructor(
     private val phraseStore: RecoveryPhraseStore,
     private val discovery: AgentDiscovery,
     private val appBackup: AppBackup,
+    private val backends: BackupBackends,
     @IoDispatcher private val ioDispatcher: CoroutineDispatcher,
 ) : ConnectedAppsRepository {
 
@@ -92,7 +91,10 @@ constructor(
                 AppRestoreResult(AppRestoreOutcome.NOT_SET_UP)
             } else {
                 try {
-                    restoreFrom(Uri.parse(location.uri), words.joinToString(" "), packageName)
+                    val backend =
+                        backends.forLocation(location)
+                            ?: return@withContext AppRestoreResult(AppRestoreOutcome.FAILED)
+                    restoreFrom(backend, words.joinToString(" "), packageName)
                 } catch (e: IOException) {
                     AppRestoreResult(AppRestoreOutcome.FAILED, e.message)
                 } catch (e: SecurityException) {
@@ -104,11 +106,10 @@ constructor(
         }
 
     private suspend fun restoreFrom(
-        treeUri: Uri,
+        backend: Backend,
         password: String,
         packageName: String,
     ): AppRestoreResult {
-        val backend = SafBackend(SafDocumentTree(context.contentResolver, treeUri))
         val repository = Repository.open(backend, ZstdCompressor(), password)
         val restore = Restore(repository, MasterIndex.load(repository))
         val files =

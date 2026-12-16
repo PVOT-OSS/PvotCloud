@@ -11,8 +11,10 @@ import dagger.hilt.android.qualifiers.ApplicationContext
 import javax.inject.Inject
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withContext
 import org.prauga.cloud.core.datastore.BackupSettingsDataSource
+import org.prauga.cloud.core.datastore.CloudAccountsDataSource
 import org.prauga.cloud.core.model.BackupCategory
 import org.prauga.cloud.core.model.BackupSettings
 import org.prauga.cloud.core.model.SavedLocation
@@ -22,6 +24,7 @@ class DefaultBackupSetupRepository
 constructor(
     @ApplicationContext private val context: Context,
     private val dataSource: BackupSettingsDataSource,
+    private val accounts: CloudAccountsDataSource,
     @IoDispatcher private val ioDispatcher: CoroutineDispatcher,
 ) : BackupSetupRepository {
 
@@ -38,10 +41,16 @@ constructor(
             } catch (_: SecurityException) {
                 return@withContext null
             }
-            val location = SavedLocation(treeUri, displayName(uri))
+            val location = SavedLocation.Folder(treeUri, displayName(uri))
             dataSource.setLocation(location)
             location
         }
+
+    override suspend fun chooseCloud(accountId: String): SavedLocation? {
+        val account = accounts.accounts.first().firstOrNull { it.id == accountId } ?: return null
+        val name = account.email ?: Uri.parse(account.server).host ?: account.loginName
+        return SavedLocation.Cloud(accountId, name).also { dataSource.setLocation(it) }
+    }
 
     override suspend fun setCategories(categories: Set<BackupCategory>) =
         dataSource.setCategories(categories)

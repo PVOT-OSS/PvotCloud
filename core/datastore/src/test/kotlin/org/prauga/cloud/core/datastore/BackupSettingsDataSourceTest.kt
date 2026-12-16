@@ -47,7 +47,7 @@ class BackupSettingsDataSourceTest {
         runTest(UnconfinedTestDispatcher()) {
             val testSubject = testSubject(this)
             val location =
-                SavedLocation(
+                SavedLocation.Folder(
                     "content://com.android.externalstorage.documents/tree/1234",
                     "SanDisk",
                 )
@@ -64,6 +64,18 @@ class BackupSettingsDataSourceTest {
                         phraseConfirmed = true,
                     )
                 )
+        }
+
+    @Test
+    fun aCloudLocation_replacesTheFolder() =
+        runTest(UnconfinedTestDispatcher()) {
+            val testSubject = testSubject(this)
+            testSubject.setLocation(SavedLocation.Folder("content://tree/1", "SanDisk"))
+
+            testSubject.setLocation(SavedLocation.Cloud("account-1", "jane@murena.io"))
+
+            assertThat(testSubject.settings.first().location)
+                .isEqualTo(SavedLocation.Cloud("account-1", "jane@murena.io"))
         }
 
     @Test

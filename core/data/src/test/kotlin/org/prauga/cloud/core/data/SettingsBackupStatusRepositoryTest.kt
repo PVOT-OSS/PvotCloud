@@ -45,7 +45,7 @@ class SettingsBackupStatusRepositoryTest {
             val finished = Instant.parse("2026-11-27T10:00:00Z")
 
             val before = testSubject.overview.first()
-            dataSource.setLocation(SavedLocation("content://tree/1", "SanDisk"))
+            dataSource.setLocation(SavedLocation.Folder("content://tree/1", "SanDisk"))
             dataSource.setCategories(setOf(BackupCategory.CONTACTS, BackupCategory.PHOTOS))
             dataSource.setPhraseConfirmed(true)
             dataSource.include(IncludedApp("org.example.notes", "ab12"))

@@ -3,4 +3,10 @@
 
 package org.prauga.cloud.core.model
 
-data class SavedLocation(val uri: String, val name: String)
+sealed interface SavedLocation {
+    val name: String
+
+    data class Folder(val uri: String, override val name: String) : SavedLocation
+
+    data class Cloud(val accountId: String, override val name: String) : SavedLocation
+}

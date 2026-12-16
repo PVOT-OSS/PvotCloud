@@ -6,6 +6,7 @@ package org.prauga.cloud.core.model
 enum class BackupFailure {
     NOT_SET_UP,
     LOCATION_UNAVAILABLE,
+    ACCOUNT_SIGNED_OUT,
     WRONG_PHRASE,
     DAMAGED_REPOSITORY,
 }

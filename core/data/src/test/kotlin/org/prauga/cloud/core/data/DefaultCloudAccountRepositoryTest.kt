@@ -232,18 +232,22 @@ class DefaultCloudAccountRepositoryTest {
 
     private fun TestScope.testSubject(): DefaultCloudAccountRepository {
         val io = StandardTestDispatcher(testScheduler)
-        return DefaultCloudAccountRepository(
+        val source =
             CloudAccountsDataSource(
                 PreferenceDataStoreFactory.create(scope = backgroundScope) {
                     folder.root.resolve("accounts.preferences_pb")
                 }
-            ),
+            )
+        val factory = AccountClientFactory(tls.client)
+        return DefaultCloudAccountRepository(
+            source,
             secrets,
             PendingSignIn(
                 ServerDiscovery(tls.client, ServerProbe(tls.client, io), io, emptyMap()),
                 NextcloudLoginFlow(tls.client, io, pollInterval = 1.seconds),
             ),
-            AccountClientFactory(tls.client),
+            factory,
+            AccountClients(source, secrets, factory),
             Clock.fixed(NOW, ZoneOffset.UTC),
         )
     }

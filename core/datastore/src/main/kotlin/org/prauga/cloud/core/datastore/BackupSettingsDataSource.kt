@@ -28,10 +28,8 @@ class BackupSettingsDataSource @Inject constructor(private val dataStore: DataSt
 
     val settings: Flow<BackupSettings> =
         dataStore.data.map { preferences ->
-            val uri = preferences[LOCATION_URI]
-            val name = preferences[LOCATION_NAME]
             BackupSettings(
-                location = if (uri != null && name != null) SavedLocation(uri, name) else null,
+                location = preferences.readLocation(),
                 categories =
                     preferences[CATEGORIES]
                         ?.mapNotNull { stored ->
@@ -54,10 +52,7 @@ class BackupSettingsDataSource @Inject constructor(private val dataStore: DataSt
         }
 
     suspend fun setLocation(location: SavedLocation) {
-        dataStore.edit {
-            it[LOCATION_URI] = location.uri
-            it[LOCATION_NAME] = location.name
-        }
+        dataStore.edit { it.writeLocation(location) }
     }
 
     suspend fun setCategories(categories: Set<BackupCategory>) {
@@ -165,8 +160,6 @@ class BackupSettingsDataSource @Inject constructor(private val dataStore: DataSt
     }
 
     private companion object {
-        val LOCATION_URI = stringPreferencesKey("location_uri")
-        val LOCATION_NAME = stringPreferencesKey("location_name")
         val CATEGORIES = stringSetPreferencesKey("categories")
         val PHRASE_CONFIRMED = booleanPreferencesKey("phrase_confirmed")
         val LAST_BACKUP_AT = longPreferencesKey("last_backup_at")

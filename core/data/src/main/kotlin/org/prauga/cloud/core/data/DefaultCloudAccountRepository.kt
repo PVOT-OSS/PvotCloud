@@ -20,10 +20,8 @@ import org.prauga.cloud.core.model.SignInOutcome
 import org.prauga.cloud.core.model.SignInStart
 import org.prauga.cloud.core.model.SignOutOutcome
 import org.prauga.cloud.core.model.StorageEntry
-import org.prauga.cloud.providers.AccountClient
 import org.prauga.cloud.providers.AccountCredentials
 import org.prauga.cloud.providers.ProviderResult
-import org.prauga.cloud.providers.ServerAddress
 import org.prauga.cloud.providers.nextcloud.LoginFlowResult
 
 @Singleton
@@ -34,6 +32,7 @@ constructor(
     private val secrets: AccountSecretStore,
     private val signIn: PendingSignIn,
     private val clients: AccountClientFactory,
+    private val accountClients: AccountClients,
     private val clock: Clock,
 ) : CloudAccountRepository {
 
@@ -66,7 +65,7 @@ constructor(
     override fun cancelSignIn() = signIn.cancel()
 
     override suspend fun refresh(accountId: String): RefreshOutcome {
-        val client = find(accountId)?.let { clientFor(it) } ?: return RefreshOutcome.SIGNED_OUT
+        val client = accountClients.forAccount(accountId) ?: return RefreshOutcome.SIGNED_OUT
         return when (val result = client.profile()) {
             is ProviderResult.Success -> {
                 val profile = result.value
@@ -89,7 +88,7 @@ constructor(
     }
 
     override suspend fun storageBreakdown(accountId: String): CloudResult<List<StorageEntry>> {
-        val client = find(accountId)?.let { clientFor(it) } ?: return CloudResult.SignedOut
+        val client = accountClients.forAccount(accountId) ?: return CloudResult.SignedOut
         return client.storageBreakdown().toCloudResult { items ->
             items
                 .map { StorageEntry(it.name, it.bytes, it.isFolder) }
@@ -98,7 +97,7 @@ constructor(
     }
 
     override suspend fun services(accountId: String): CloudResult<List<CloudServiceSummary>> {
-        val client = find(accountId)?.let { clientFor(it) } ?: return CloudResult.SignedOut
+        val client = accountClients.forAccount(accountId) ?: return CloudResult.SignedOut
         return client.services().toCloudResult { summaries ->
             summaries.map {
                 CloudServiceSummary(it.kind.toModel(), it.items, it.bytes, it.collections)
@@ -108,12 +107,9 @@ constructor(
 
     override suspend fun signOut(accountId: String): SignOutOutcome {
         val revoked =
-            find(accountId)
-                ?.let { clientFor(it) }
-                ?.revoke()
-                .let {
-                    it is ProviderResult.Success || it == ProviderResult.SignedOut
-                }
+            accountClients.forAccount(accountId)?.revoke().let {
+                it is ProviderResult.Success || it == ProviderResult.SignedOut
+            }
         secrets.delete(accountId)
         source.remove(accountId)
         return if (revoked) SignOutOutcome.REVOKED else SignOutOutcome.NOT_REVOKED
@@ -125,7 +121,7 @@ constructor(
             source.accounts.first().firstOrNull {
                 it.server == server && it.loginName == credentials.loginName
             }
-        val replaced = existing?.let { clientFor(it) }
+        val replaced = existing?.let { accountClients.forAccount(it) }
         val id = existing?.id ?: UUID.randomUUID().toString()
         secrets.save(id, credentials.secret)
         if (existing == null) {
@@ -144,19 +140,6 @@ constructor(
         }
         replaced?.revoke()
         refresh(id)
-        return checkNotNull(find(id)) { "the account was removed while signing in" }
-    }
-
-    private suspend fun find(accountId: String): CloudAccount? =
-        source.accounts.first().firstOrNull { it.id == accountId }
-
-    private suspend fun clientFor(account: CloudAccount): AccountClient? {
-        val secret = secrets.load(account.id)
-        val server = ServerAddress.parse(account.server)
-        return if (secret == null || server == null) null
-        else
-            clients.create(
-                AccountCredentials(server, account.provider.toKind(), account.loginName, secret)
-            )
+        return checkNotNull(accountClients.find(id)) { "the account was removed while signing in" }
     }
 }
