@@ -87,6 +87,21 @@
     <string name="home_account_used">%1$s used</string>
     <string name="home_account_signed_out">Sign in again to see this account.</string>
 
+    <string name="account_title">Account</string>
+    <string name="account_largest">Largest items</string>
+    <string name="account_other">Other</string>
+    <string name="account_breakdown_unavailable">Pvot Cloud couldn\'t list what uses your storage.</string>
+    <string name="account_retry">Try again</string>
+    <string name="account_sign_in_again">Sign in again</string>
+    <string name="account_open_web">Open in the browser</string>
+    <string name="account_sign_out">Sign out</string>
+    <string name="account_sign_out_title">Sign out of this account?</string>
+    <string name="account_sign_out_message">Pvot Cloud removes its access from your server and forgets the account on this phone. Nothing stored in your cloud is deleted.</string>
+    <string name="account_keep">Stay signed in</string>
+    <string name="account_not_revoked_title">Signed out on this phone</string>
+    <string name="account_not_revoked_message">Pvot Cloud couldn\'t reach your server to remove its access. Remove \"Pvot Cloud\" from the devices and sessions in your account\'s security settings.</string>
+    <string name="account_done">OK</string>
+
     <string name="sign_in_title">Add a cloud account</string>
     <string name="sign_in_message">Sign in to see how much storage your cloud has left and what it keeps. Pvot Cloud works with Nextcloud, Murena Workspace, ownCloud and other servers.</string>
     <string name="sign_in_suggested">Suggested</string>

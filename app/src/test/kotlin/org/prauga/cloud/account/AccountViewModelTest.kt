@@ -1,0 +1,123 @@
+// SPDX-FileCopyrightText: 2026 Saalim Quadri <danascape@gmail.com>
+// SPDX-License-Identifier: AGPL-3.0-or-later
+
+package org.prauga.cloud.account
+
+import app.cash.turbine.test
+import assertk.assertThat
+import assertk.assertions.isEqualTo
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.test.UnconfinedTestDispatcher
+import kotlinx.coroutines.test.resetMain
+import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.test.setMain
+import org.junit.After
+import org.junit.Before
+import org.junit.Test
+import org.prauga.cloud.core.data.CloudAccountRepository
+import org.prauga.cloud.core.model.CloudAccount
+import org.prauga.cloud.core.model.CloudProvider
+import org.prauga.cloud.core.model.CloudResult
+import org.prauga.cloud.core.model.RefreshOutcome
+import org.prauga.cloud.core.model.SignInOutcome
+import org.prauga.cloud.core.model.SignInStart
+import org.prauga.cloud.core.model.SignOutOutcome
+import org.prauga.cloud.core.model.StorageEntry
+
+@OptIn(ExperimentalCoroutinesApi::class)
+class AccountViewModelTest {
+
+    private class FakeRepository : CloudAccountRepository {
+        val stored = MutableStateFlow(listOf(ACCOUNT))
+        var breakdown: CloudResult<List<StorageEntry>> = CloudResult.Loaded(ENTRIES)
+        var signOut = SignOutOutcome.REVOKED
+        var refreshed = 0
+
+        override val accounts: Flow<List<CloudAccount>> = stored
+
+        override suspend fun startSignIn(address: String) = SignInStart.NotSupported
+
+        override suspend fun finishSignIn(): SignInOutcome = SignInOutcome.Expired
+
+        override fun cancelSignIn() = Unit
+
+        override suspend fun refresh(accountId: String): RefreshOutcome {
+            refreshed++
+            return RefreshOutcome.UPDATED
+        }
+
+        override suspend fun storageBreakdown(accountId: String) = breakdown
+
+        override suspend fun signOut(accountId: String): SignOutOutcome {
+            stored.value = emptyList()
+            return signOut
+        }
+    }
+
+    private val repository = FakeRepository()
+
+    @Before
+    fun setUp() {
+        Dispatchers.setMain(UnconfinedTestDispatcher())
+    }
+
+    @After
+    fun tearDown() {
+        Dispatchers.resetMain()
+    }
+
+    @Test
+    fun opens_refreshesTheAccountAndLoadsItsBreakdown() = runTest {
+        val testSubject = AccountViewModel(ACCOUNT.id, repository)
+
+        testSubject.state.test {
+            assertThat(expectMostRecentItem())
+                .isEqualTo(AccountUiState(ACCOUNT, Breakdown.Loaded(ENTRIES)))
+        }
+        assertThat(repository.refreshed).isEqualTo(1)
+    }
+
+    @Test
+    fun unreachableServer_offersARetry() = runTest {
+        repository.breakdown = CloudResult.Unreachable
+        val testSubject = AccountViewModel(ACCOUNT.id, repository)
+
+        testSubject.state.test {
+            assertThat(expectMostRecentItem().breakdown).isEqualTo(Breakdown.Unavailable)
+            repository.breakdown = CloudResult.Loaded(ENTRIES)
+
+            testSubject.onEvent(AccountEvent.Retry)
+
+            assertThat(expectMostRecentItem().breakdown).isEqualTo(Breakdown.Loaded(ENTRIES))
+        }
+    }
+
+    @Test
+    fun signOut_reportsWhetherTheServerRevokedAccess() = runTest {
+        repository.signOut = SignOutOutcome.NOT_REVOKED
+        val testSubject = AccountViewModel(ACCOUNT.id, repository)
+
+        testSubject.effect.test {
+            testSubject.onEvent(AccountEvent.SignOut)
+
+            assertThat(awaitItem()).isEqualTo(AccountEffect.SignedOut(revoked = false))
+        }
+    }
+
+    private companion object {
+        val ACCOUNT =
+            CloudAccount(
+                "id",
+                CloudProvider.NEXTCLOUD,
+                "https://murena.io/",
+                "jane",
+                "Jane",
+                null,
+                null,
+            )
+        val ENTRIES = listOf(StorageEntry("Photos", 200, isFolder = true))
+    }
+}

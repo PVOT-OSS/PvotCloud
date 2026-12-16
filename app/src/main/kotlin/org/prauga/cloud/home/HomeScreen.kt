@@ -47,6 +47,7 @@ import org.prauga.cloud.onboarding.OnboardingFlow
 fun HomeScreen(
     onOpenApps: () -> Unit,
     onAddAccount: () -> Unit,
+    onOpenAccount: (String) -> Unit,
     modifier: Modifier = Modifier,
     viewModel: HomeViewModel = hiltViewModel(),
 ) {
@@ -67,6 +68,7 @@ fun HomeScreen(
         onBackUpNow = { askThenBackUp.launch(backupPermissions()) },
         onOpenApps = onOpenApps,
         onAddAccount = onAddAccount,
+        onOpenAccount = onOpenAccount,
         modifier = modifier,
     )
     OnboardingFlow(visible = settingUp, onClose = { settingUp = false })
@@ -80,6 +82,7 @@ private fun HomeContent(
     onBackUpNow: () -> Unit,
     onOpenApps: () -> Unit,
     onAddAccount: () -> Unit,
+    onOpenAccount: (String) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     when (state) {
@@ -98,6 +101,7 @@ private fun HomeContent(
                 onBackUpNow = onBackUpNow,
                 onOpenApps = onOpenApps,
                 onAddAccount = onAddAccount,
+                onOpenAccount = onOpenAccount,
                 modifier = modifier,
             )
     }
@@ -110,6 +114,7 @@ private fun Overview(
     onBackUpNow: () -> Unit,
     onOpenApps: () -> Unit,
     onAddAccount: () -> Unit,
+    onOpenAccount: (String) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val overview = data.overview
@@ -125,7 +130,7 @@ private fun Overview(
             item(key = summary.account.id) {
                 AccountCard(
                     summary = summary,
-                    onClick = if (summary.needsSignIn) onAddAccount else null,
+                    onClick = { onOpenAccount(summary.account.id) },
                     modifier = Modifier.fillMaxWidth(),
                 )
             }
