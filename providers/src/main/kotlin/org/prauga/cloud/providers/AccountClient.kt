@@ -6,5 +6,7 @@ package org.prauga.cloud.providers
 interface AccountClient {
     suspend fun profile(): ProviderResult<AccountProfile>
 
+    suspend fun storageBreakdown(): ProviderResult<List<StorageItem>>
+
     suspend fun revoke(): ProviderResult<Unit>
 }

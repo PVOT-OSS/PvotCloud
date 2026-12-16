@@ -17,6 +17,7 @@ import org.prauga.cloud.providers.AccountCredentials
 import org.prauga.cloud.providers.AccountProfile
 import org.prauga.cloud.providers.ProviderKind
 import org.prauga.cloud.providers.ProviderResult
+import org.prauga.cloud.providers.StorageItem
 import org.prauga.cloud.providers.StorageUsage
 import org.prauga.cloud.providers.TlsServer
 
@@ -101,6 +102,35 @@ class OcsAccountClientTest {
     }
 
     @Test
+    fun storageBreakdown_listsTheTopLevelFoldersAndFilesOfTheUser() = runTest {
+        tls.server.enqueue(json(user(quota = "{\"used\":300,\"total\":1000,\"quota\":1000}")))
+        tls.server.enqueue(MockResponse.Builder().code(207).body(FOLDERS).build())
+
+        val result = client().storageBreakdown()
+
+        assertThat(result)
+            .isEqualTo(
+                ProviderResult.Success(
+                    listOf(
+                        StorageItem("My Photos", 200, isFolder = true),
+                        StorageItem("notes.txt", 100, isFolder = false),
+                    )
+                )
+            )
+        tls.server.takeRequest()
+        val listing = tls.server.takeRequest()
+        assertThat(listing.method).isEqualTo("PROPFIND")
+        assertThat(listing.url.encodedPath).isEqualTo("/remote.php/dav/files/jane@murena.io/")
+    }
+
+    @Test
+    fun storageBreakdown_revokedPassword_isSignedOut() = runTest {
+        tls.server.enqueue(MockResponse.Builder().code(401).build())
+
+        assertThat(client().storageBreakdown()).isEqualTo(ProviderResult.SignedOut)
+    }
+
+    @Test
     fun revoke_deletesTheAppPassword() = runTest {
         tls.server.enqueue(json("""{"ocs":{"meta":{"status":"ok"},"data":[]}}"""))
 
@@ -118,9 +148,27 @@ class OcsAccountClientTest {
         )
 
     private fun user(email: String = "jane@murena.io", quota: String) =
-        """{"ocs":{"meta":{"status":"ok","statuscode":200},"data":{"id":"jane","displayname":"Jane Doe",""" +
+        """{"ocs":{"meta":{"status":"ok","statuscode":200},"data":{"id":"jane@murena.io","displayname":"Jane Doe",""" +
             """"email":"$email","quota":$quota}}}"""
 
     private fun json(body: String) =
         MockResponse.Builder().addHeader("Content-Type", "application/json").body(body).build()
+
+    private companion object {
+        val FOLDERS =
+            """
+            <d:multistatus xmlns:d="DAV:" xmlns:oc="http://owncloud.org/ns">
+              <d:response><d:href>/remote.php/dav/files/jane%40murena.io/</d:href><d:propstat>
+                <d:prop><d:resourcetype><d:collection/></d:resourcetype><oc:size>300</oc:size></d:prop>
+                <d:status>HTTP/1.1 200 OK</d:status></d:propstat></d:response>
+              <d:response><d:href>/remote.php/dav/files/jane%40murena.io/My%20Photos/</d:href><d:propstat>
+                <d:prop><d:resourcetype><d:collection/></d:resourcetype><oc:size>200</oc:size></d:prop>
+                <d:status>HTTP/1.1 200 OK</d:status></d:propstat></d:response>
+              <d:response><d:href>/remote.php/dav/files/jane%40murena.io/notes.txt</d:href><d:propstat>
+                <d:prop><d:resourcetype/><d:getcontentlength>100</d:getcontentlength></d:prop>
+                <d:status>HTTP/1.1 200 OK</d:status></d:propstat></d:response>
+            </d:multistatus>
+            """
+                .trimIndent()
+    }
 }

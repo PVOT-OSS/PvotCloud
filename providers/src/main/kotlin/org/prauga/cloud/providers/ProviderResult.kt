@@ -12,3 +12,17 @@ sealed interface ProviderResult<out T> {
 
     data class Failed(val httpCode: Int) : ProviderResult<Nothing>
 }
+
+inline fun <T, R> ProviderResult<T>.flatMap(
+    transform: (T) -> ProviderResult<R>
+): ProviderResult<R> =
+    when (this) {
+        is ProviderResult.Success -> transform(value)
+        is ProviderResult.Failed -> this
+        ProviderResult.SignedOut -> ProviderResult.SignedOut
+        ProviderResult.Unreachable -> ProviderResult.Unreachable
+    }
+
+inline fun <T, R> ProviderResult<T>.map(transform: (T) -> R): ProviderResult<R> = flatMap {
+    ProviderResult.Success(transform(it))
+}

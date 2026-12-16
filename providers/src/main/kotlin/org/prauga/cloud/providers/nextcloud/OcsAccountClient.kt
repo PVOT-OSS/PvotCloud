@@ -8,6 +8,7 @@ import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.serialization.SerializationException
 import okhttp3.Credentials
+import okhttp3.HttpUrl
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import okhttp3.Response
@@ -15,9 +16,15 @@ import org.prauga.cloud.providers.AccountClient
 import org.prauga.cloud.providers.AccountCredentials
 import org.prauga.cloud.providers.AccountProfile
 import org.prauga.cloud.providers.ProviderResult
+import org.prauga.cloud.providers.StorageItem
 import org.prauga.cloud.providers.StorageUsage
 import org.prauga.cloud.providers.fetch
+import org.prauga.cloud.providers.flatMap
 import org.prauga.cloud.providers.lenientJson
+import org.prauga.cloud.providers.map
+import org.prauga.cloud.providers.webdav.DavProperty
+import org.prauga.cloud.providers.webdav.DavResource
+import org.prauga.cloud.providers.webdav.WebDav
 
 class OcsAccountClient(
     private val credentials: AccountCredentials,
@@ -25,11 +32,55 @@ class OcsAccountClient(
     private val dispatcher: CoroutineDispatcher = Dispatchers.IO,
 ) : AccountClient {
 
-    override suspend fun profile(): ProviderResult<AccountProfile> =
+    private val webDav =
+        WebDav(
+            client,
+            Credentials.basic(credentials.loginName, credentials.secret, Charsets.UTF_8),
+            dispatcher,
+        )
+
+    override suspend fun profile(): ProviderResult<AccountProfile> = user().map { it.toProfile() }
+
+    override suspend fun storageBreakdown(): ProviderResult<List<StorageItem>> =
+        user().flatMap { user ->
+            user.id?.let { folderSizes(it) } ?: ProviderResult.Failed(HTTP_OK)
+        }
+
+    private suspend fun folderSizes(userId: String): ProviderResult<List<StorageItem>> {
+        val root =
+            credentials.server
+                .resolve("remote.php/dav/files")
+                .newBuilder()
+                .addPathSegment(userId)
+                .addPathSegment("")
+                .build()
+        return webDav.propfind(root, 1, SIZE_PROPERTIES).map { listed ->
+            listed.mapNotNull { it.toStorageItem(root) }
+        }
+    }
+
+    private fun DavResource.toStorageItem(root: HttpUrl): StorageItem? {
+        val url = root.resolve(href)
+        val name = url?.pathSegments?.lastOrNull(String::isNotEmpty)
+        val bytes =
+            (this[DavProperty.OC_SIZE]
+                    ?: this[DavProperty.QUOTA_USED]
+                    ?: this[DavProperty.CONTENT_LENGTH])
+                ?.toLongOrNull()
+        return if (
+            url == null ||
+                name == null ||
+                url.pathSegments.filter(String::isNotEmpty) ==
+                    root.pathSegments.filter(String::isNotEmpty)
+        )
+            null
+        else StorageItem(name, bytes?.coerceAtLeast(0) ?: 0, isCollection)
+    }
+
+    private suspend fun user(): ProviderResult<OcsUserJson> =
         call(request("ocs/v2.php/cloud/user").get()) { response ->
-            val user = decodeUser(response.body.string())
-            if (user == null) ProviderResult.Failed(response.code)
-            else ProviderResult.Success(user.toProfile())
+            decodeUser(response.body.string())?.let { ProviderResult.Success(it) }
+                ?: ProviderResult.Failed(response.code)
         }
 
     override suspend fun revoke(): ProviderResult<Unit> =
@@ -92,6 +143,14 @@ class OcsAccountClient(
     }
 
     private companion object {
+        const val HTTP_OK = 200
         const val HTTP_UNAUTHORIZED = 401
+        val SIZE_PROPERTIES =
+            listOf(
+                DavProperty.RESOURCE_TYPE,
+                DavProperty.OC_SIZE,
+                DavProperty.QUOTA_USED,
+                DavProperty.CONTENT_LENGTH,
+            )
     }
 }
