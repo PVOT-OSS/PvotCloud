@@ -15,8 +15,10 @@ dependencies {
     implementation(project(":storage"))
     implementation(project(":sources"))
     implementation(project(":sdk-host"))
+    implementation(project(":providers"))
     api(libs.kotlinx.coroutines.core)
     testImplementation(libs.kotlinx.coroutines.test)
     testImplementation(libs.assertk)
     testImplementation(libs.androidx.datastore.preferences)
+    testImplementation(testFixtures(project(":providers")))
 }

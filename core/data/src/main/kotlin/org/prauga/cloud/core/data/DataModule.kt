@@ -28,6 +28,11 @@ internal abstract class DataModule {
     abstract fun connectedAppsRepository(
         repository: DefaultConnectedAppsRepository
     ): ConnectedAppsRepository
+
+    @Binds
+    abstract fun cloudAccountRepository(
+        repository: DefaultCloudAccountRepository
+    ): CloudAccountRepository
 }
 
 @Module
