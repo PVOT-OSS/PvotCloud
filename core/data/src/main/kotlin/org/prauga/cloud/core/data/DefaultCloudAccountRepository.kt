@@ -14,6 +14,7 @@ import org.prauga.cloud.core.datastore.CloudAccountsDataSource
 import org.prauga.cloud.core.keys.AccountSecretStore
 import org.prauga.cloud.core.model.CloudAccount
 import org.prauga.cloud.core.model.CloudResult
+import org.prauga.cloud.core.model.CloudServiceSummary
 import org.prauga.cloud.core.model.CloudStorage
 import org.prauga.cloud.core.model.RefreshOutcome
 import org.prauga.cloud.core.model.SignInOutcome
@@ -107,6 +108,15 @@ constructor(
             items
                 .map { StorageEntry(it.name, it.bytes, it.isFolder) }
                 .sortedByDescending { it.bytes }
+        }
+    }
+
+    override suspend fun services(accountId: String): CloudResult<List<CloudServiceSummary>> {
+        val client = find(accountId)?.let { clientFor(it) } ?: return CloudResult.SignedOut
+        return client.services().toCloudResult { summaries ->
+            summaries.map {
+                CloudServiceSummary(it.kind.toModel(), it.items, it.bytes, it.collections)
+            }
         }
     }
 

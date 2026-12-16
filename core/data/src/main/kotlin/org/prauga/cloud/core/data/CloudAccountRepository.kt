@@ -6,6 +6,7 @@ package org.prauga.cloud.core.data
 import kotlinx.coroutines.flow.Flow
 import org.prauga.cloud.core.model.CloudAccount
 import org.prauga.cloud.core.model.CloudResult
+import org.prauga.cloud.core.model.CloudServiceSummary
 import org.prauga.cloud.core.model.RefreshOutcome
 import org.prauga.cloud.core.model.SignInOutcome
 import org.prauga.cloud.core.model.SignInStart
@@ -24,6 +25,8 @@ interface CloudAccountRepository {
     suspend fun refresh(accountId: String): RefreshOutcome
 
     suspend fun storageBreakdown(accountId: String): CloudResult<List<StorageEntry>>
+
+    suspend fun services(accountId: String): CloudResult<List<CloudServiceSummary>>
 
     suspend fun signOut(accountId: String): SignOutOutcome
 }

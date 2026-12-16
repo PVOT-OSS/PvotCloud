@@ -54,6 +54,8 @@ class SignInViewModelTest {
 
         override suspend fun storageBreakdown(accountId: String) = CloudResult.Failed
 
+        override suspend fun services(accountId: String) = CloudResult.Failed
+
         override suspend fun signOut(accountId: String) = SignOutOutcome.REVOKED
     }
 

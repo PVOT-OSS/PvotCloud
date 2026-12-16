@@ -21,6 +21,8 @@ import org.prauga.cloud.core.data.CloudAccountRepository
 import org.prauga.cloud.core.model.CloudAccount
 import org.prauga.cloud.core.model.CloudProvider
 import org.prauga.cloud.core.model.CloudResult
+import org.prauga.cloud.core.model.CloudService
+import org.prauga.cloud.core.model.CloudServiceSummary
 import org.prauga.cloud.core.model.RefreshOutcome
 import org.prauga.cloud.core.model.SignInOutcome
 import org.prauga.cloud.core.model.SignInStart
@@ -34,6 +36,7 @@ class AccountViewModelTest {
         val stored = MutableStateFlow(listOf(ACCOUNT))
         var breakdown: CloudResult<List<StorageEntry>> = CloudResult.Loaded(ENTRIES)
         var signOut = SignOutOutcome.REVOKED
+        var services: CloudResult<List<CloudServiceSummary>> = CloudResult.Loaded(SERVICES)
         var refreshed = 0
 
         override val accounts: Flow<List<CloudAccount>> = stored
@@ -50,6 +53,8 @@ class AccountViewModelTest {
         }
 
         override suspend fun storageBreakdown(accountId: String) = breakdown
+
+        override suspend fun services(accountId: String) = services
 
         override suspend fun signOut(accountId: String): SignOutOutcome {
             stored.value = emptyList()
@@ -75,7 +80,9 @@ class AccountViewModelTest {
 
         testSubject.state.test {
             assertThat(expectMostRecentItem())
-                .isEqualTo(AccountUiState(ACCOUNT, Breakdown.Loaded(ENTRIES)))
+                .isEqualTo(
+                    AccountUiState(ACCOUNT, Loadable.Loaded(ENTRIES), Loadable.Loaded(SERVICES))
+                )
         }
         assertThat(repository.refreshed).isEqualTo(1)
     }
@@ -86,12 +93,12 @@ class AccountViewModelTest {
         val testSubject = AccountViewModel(ACCOUNT.id, repository)
 
         testSubject.state.test {
-            assertThat(expectMostRecentItem().breakdown).isEqualTo(Breakdown.Unavailable)
+            assertThat(expectMostRecentItem().breakdown).isEqualTo(Loadable.Unavailable)
             repository.breakdown = CloudResult.Loaded(ENTRIES)
 
             testSubject.onEvent(AccountEvent.Retry)
 
-            assertThat(expectMostRecentItem().breakdown).isEqualTo(Breakdown.Loaded(ENTRIES))
+            assertThat(expectMostRecentItem().breakdown).isEqualTo(Loadable.Loaded(ENTRIES))
         }
     }
 
@@ -119,5 +126,6 @@ class AccountViewModelTest {
                 null,
             )
         val ENTRIES = listOf(StorageEntry("Photos", 200, isFolder = true))
+        val SERVICES = listOf(CloudServiceSummary(CloudService.CONTACTS, 12, collections = 1))
     }
 }

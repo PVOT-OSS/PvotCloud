@@ -20,8 +20,9 @@ import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import org.prauga.cloud.core.data.CloudAccountRepository
-import org.prauga.cloud.core.model.CloudResult
+import org.prauga.cloud.core.model.CloudServiceSummary
 import org.prauga.cloud.core.model.SignOutOutcome
+import org.prauga.cloud.core.model.StorageEntry
 
 @HiltViewModel(assistedFactory = AccountViewModel.Factory::class)
 class AccountViewModel
@@ -30,12 +31,22 @@ constructor(
     @Assisted private val accountId: String,
     private val repository: CloudAccountRepository,
 ) : ViewModel() {
-    private val breakdown = MutableStateFlow<Breakdown>(Breakdown.Loading)
+    private val breakdown = MutableStateFlow<Loadable<List<StorageEntry>>>(Loadable.Loading)
+    private val services = MutableStateFlow<Loadable<List<CloudServiceSummary>>>(Loadable.Loading)
     private val signingOut = MutableStateFlow(false)
 
     val state: StateFlow<AccountUiState> =
-        combine(repository.accounts, breakdown, signingOut) { accounts, breakdown, signingOut ->
-                AccountUiState(accounts.firstOrNull { it.id == accountId }, breakdown, signingOut)
+        combine(repository.accounts, breakdown, services, signingOut) {
+                accounts,
+                breakdown,
+                services,
+                signingOut ->
+                AccountUiState(
+                    accounts.firstOrNull { it.id == accountId },
+                    breakdown,
+                    services,
+                    signingOut,
+                )
             }
             .stateIn(
                 viewModelScope,
@@ -58,16 +69,12 @@ constructor(
     }
 
     private fun load() {
-        breakdown.value = Breakdown.Loading
+        breakdown.value = Loadable.Loading
+        services.value = Loadable.Loading
         viewModelScope.launch {
             repository.refresh(accountId)
-            breakdown.value =
-                when (val result = repository.storageBreakdown(accountId)) {
-                    is CloudResult.Loaded -> Breakdown.Loaded(result.value)
-                    CloudResult.SignedOut -> Breakdown.SignedOut
-                    CloudResult.Unreachable,
-                    CloudResult.Failed -> Breakdown.Unavailable
-                }
+            launch { services.value = repository.services(accountId).toLoadable() }
+            breakdown.value = repository.storageBreakdown(accountId).toLoadable()
         }
     }
 

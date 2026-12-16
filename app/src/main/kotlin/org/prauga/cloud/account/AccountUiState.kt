@@ -4,9 +4,12 @@
 package org.prauga.cloud.account
 
 import org.prauga.cloud.core.model.CloudAccount
+import org.prauga.cloud.core.model.CloudServiceSummary
+import org.prauga.cloud.core.model.StorageEntry
 
 data class AccountUiState(
     val account: CloudAccount? = null,
-    val breakdown: Breakdown = Breakdown.Loading,
+    val breakdown: Loadable<List<StorageEntry>> = Loadable.Loading,
+    val services: Loadable<List<CloudServiceSummary>> = Loadable.Loading,
     val signingOut: Boolean = false,
 )

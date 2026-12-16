@@ -140,6 +140,11 @@ private fun AccountContent(
             return@PvotSubScreen
         }
         item { AccountHeader(account, Modifier.fillMaxWidth()) }
+        if (state.services is Loadable.Loaded) {
+            item {
+                ServicesGrid(state, account.server.toUri().host.orEmpty(), Modifier.fillMaxWidth())
+            }
+        }
         item { StorageSummary(account, state.breakdown, Modifier.fillMaxWidth()) }
         item { LargestItems(state.breakdown, onRetry, onSignInAgain, Modifier.fillMaxWidth()) }
         item {
@@ -196,14 +201,14 @@ private fun AccountHeader(account: CloudAccount, modifier: Modifier = Modifier) 
 @Composable
 private fun StorageSummary(
     account: CloudAccount,
-    breakdown: Breakdown,
+    breakdown: Loadable<List<StorageEntry>>,
     modifier: Modifier = Modifier,
 ) {
     val context = LocalContext.current
     val storage = account.storage
     val total = storage?.totalBytes
     val parts =
-        (breakdown as? Breakdown.Loaded)?.let { legend(it.entries, storage?.usedBytes) }.orEmpty()
+        (breakdown as? Loadable.Loaded)?.let { legend(it.value, storage?.usedBytes) }.orEmpty()
     val colors = PvotProportionBarDefaults.tonalColors()
     PvotCard(modifier) {
         Column(
@@ -265,31 +270,31 @@ private fun LegendItem(label: String, color: Color, modifier: Modifier = Modifie
 
 @Composable
 private fun LargestItems(
-    breakdown: Breakdown,
+    breakdown: Loadable<List<StorageEntry>>,
     onRetry: () -> Unit,
     onSignInAgain: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val context = LocalContext.current
     when (breakdown) {
-        Breakdown.Loading -> PvotLoadingContent(modifier)
-        Breakdown.SignedOut ->
+        Loadable.Loading -> PvotLoadingContent(modifier)
+        Loadable.SignedOut ->
             MessageGroup(
                 R.string.home_account_signed_out,
                 R.string.account_sign_in_again,
                 onSignInAgain,
                 modifier,
             )
-        Breakdown.Unavailable ->
+        Loadable.Unavailable ->
             MessageGroup(
                 R.string.account_breakdown_unavailable,
                 R.string.account_retry,
                 onRetry,
                 modifier,
             )
-        is Breakdown.Loaded ->
+        is Loadable.Loaded ->
             PvotListGroup(modifier, title = stringResource(R.string.account_largest)) {
-                breakdown.entries.take(MAX_ROWS).forEach { entry ->
+                breakdown.value.take(MAX_ROWS).forEach { entry ->
                     item {
                         PvotListRow(
                             title = entry.name,
