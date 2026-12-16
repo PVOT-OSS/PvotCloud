@@ -15,6 +15,7 @@ import okhttp3.RequestBody.Companion.toRequestBody
 import org.prauga.cloud.repo.Backend
 import org.prauga.cloud.repo.FileType
 import org.prauga.cloud.repo.RepositoryLayout
+import org.prauga.cloud.repo.StorageFullException
 
 class WebDavBackend(
     client: OkHttpClient,
@@ -34,8 +35,7 @@ class WebDavBackend(
         val temp =
             (if (folder.isEmpty()) "" else "$folder/") +
                 "$TEMP_PREFIX${System.nanoTime()}-${counter.incrementAndGet()}"
-        val put = caller.send(request(file(temp)).put(data.toRequestBody(OCTET_STREAM)))
-        if (put.code !in SUCCESS) throw IOException("upload failed with HTTP ${put.code}")
+        upload(temp, data)
         val move =
             caller.send(
                 request(file(temp))
@@ -48,6 +48,12 @@ class WebDavBackend(
             if (move.code != HTTP_PRECONDITION_FAILED)
                 throw IOException("move failed with HTTP ${move.code}")
         }
+    }
+
+    private fun upload(path: String, data: ByteArray) {
+        val put = caller.send(request(file(path)).put(data.toRequestBody(OCTET_STREAM)))
+        if (put.code == HTTP_INSUFFICIENT_STORAGE) throw StorageFullException("the account is full")
+        if (put.code !in SUCCESS) throw IOException("upload failed with HTTP ${put.code}")
     }
 
     override fun load(type: FileType, name: String): ByteArray {
@@ -143,6 +149,7 @@ class WebDavBackend(
         const val HTTP_NOT_FOUND = 404
         const val HTTP_METHOD_NOT_ALLOWED = 405
         const val HTTP_PRECONDITION_FAILED = 412
+        const val HTTP_INSUFFICIENT_STORAGE = 507
         val SUCCESS = 200..299
         val OCTET_STREAM = "application/octet-stream".toMediaType()
         val XML = "application/xml; charset=utf-8".toMediaType()

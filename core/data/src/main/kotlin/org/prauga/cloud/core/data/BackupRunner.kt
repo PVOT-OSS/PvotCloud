@@ -31,6 +31,7 @@ import org.prauga.cloud.repo.FileType
 import org.prauga.cloud.repo.Repository
 import org.prauga.cloud.repo.RepositoryException
 import org.prauga.cloud.repo.RepositoryLayout
+import org.prauga.cloud.repo.StorageFullException
 import org.prauga.cloud.repo.ZstdCompressor
 import org.prauga.cloud.repo.backup.Backup
 import org.prauga.cloud.repo.index.MasterIndex
@@ -66,6 +67,8 @@ constructor(
                         backends.forLocation(location)
                             ?: return@withContext failed(BackupFailure.ACCOUNT_SIGNED_OUT)
                     return@withContext backUp(backend, words.joinToString(" "), current, onProgress)
+                } catch (_: StorageFullException) {
+                    BackupFailure.STORAGE_FULL
                 } catch (_: SecurityException) {
                     BackupFailure.LOCATION_UNAVAILABLE
                 } catch (_: IOException) {

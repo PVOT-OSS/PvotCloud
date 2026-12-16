@@ -7,6 +7,7 @@ enum class BackupFailure {
     NOT_SET_UP,
     LOCATION_UNAVAILABLE,
     ACCOUNT_SIGNED_OUT,
+    STORAGE_FULL,
     WRONG_PHRASE,
     DAMAGED_REPOSITORY,
 }

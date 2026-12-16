@@ -13,6 +13,7 @@ class FakeDavServer : Dispatcher() {
     val files: MutableMap<String, ByteArray> = ConcurrentHashMap()
     val folders: MutableSet<String> = ConcurrentHashMap.newKeySet<String>().apply { add("/") }
     val failNext: MutableMap<String, Int> = ConcurrentHashMap()
+    @Volatile var full = false
 
     override fun dispatch(request: RecordedRequest): MockResponse =
         rejected(request) ?: route(request)
@@ -31,7 +32,7 @@ class FakeDavServer : Dispatcher() {
         val path = request.url.encodedPath
         return when (request.method) {
             "MKCOL" -> mkcol(path)
-            "PUT" -> if (parentOf(path) in folders) put(path, request) else status(409)
+            "PUT" -> put(path, request)
             "MOVE" ->
                 move(
                     path,
@@ -55,10 +56,15 @@ class FakeDavServer : Dispatcher() {
             else -> status(201).also { folders += path }
         }
 
-    private fun put(path: String, request: RecordedRequest): MockResponse {
-        files[path] = request.body?.toByteArray() ?: ByteArray(0)
-        return status(201)
-    }
+    private fun put(path: String, request: RecordedRequest): MockResponse =
+        when {
+            full -> status(507)
+            parentOf(path) !in folders -> status(409)
+            else -> {
+                files[path] = request.body?.toByteArray() ?: ByteArray(0)
+                status(201)
+            }
+        }
 
     private fun move(from: String, to: String, overwrite: String?): MockResponse {
         val data = files[from]

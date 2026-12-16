@@ -19,6 +19,7 @@ import org.junit.Test
 import org.prauga.cloud.providers.TlsServer
 import org.prauga.cloud.repo.FileType
 import org.prauga.cloud.repo.Repository
+import org.prauga.cloud.repo.StorageFullException
 import org.prauga.cloud.repo.ZstdCompressor
 import org.prauga.cloud.repo.backup.Backup
 import org.prauga.cloud.repo.crypto.KdfParams
@@ -85,6 +86,13 @@ class WebDavBackendTest {
         testSubject.delete(FileType.SNAPSHOT, NAME)
 
         assertThat(testSubject.exists(FileType.SNAPSHOT, NAME)).isFalse()
+    }
+
+    @Test(expected = StorageFullException::class)
+    fun fullAccount_saysSo() {
+        dav.full = true
+
+        backend().save(FileType.SNAPSHOT, NAME, byteArrayOf(9))
     }
 
     @Test(expected = FileNotFoundException::class)
