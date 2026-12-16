@@ -15,4 +15,8 @@ internal abstract class KeysModule {
     @Binds
     @Singleton
     abstract fun recoveryPhraseStore(store: KeystoreRecoveryPhraseStore): RecoveryPhraseStore
+
+    @Binds
+    @Singleton
+    abstract fun accountSecretStore(store: KeystoreAccountSecretStore): AccountSecretStore
 }
