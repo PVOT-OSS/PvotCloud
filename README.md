@@ -13,6 +13,8 @@ Backups use the [restic](https://restic.net) format, so you can check and restor
 with your 12-word recovery phrase. Apps can add their own data and sign-ins with the
 [Pvot Cloud SDK](https://pvot-oss.github.io/developer/cloud/).
 
+To restore a backup on a computer, see [docs/restore-on-a-computer.md](docs/restore-on-a-computer.md).
+
 Clone with `--recurse-submodules`; PvotLib is a submodule.
 
 AGPL-3.0-or-later. The SDK modules are Apache-2.0; code ported from restic is BSD-2-Clause, see
