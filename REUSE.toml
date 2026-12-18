@@ -17,3 +17,9 @@ path = ["fastlane/metadata/android/**/*.txt"]
 precedence = "aggregate"
 SPDX-FileCopyrightText = "2026 Saalim Quadri <danascape@gmail.com>"
 SPDX-License-Identifier = "Apache-2.0"
+
+[[annotations]]
+path = ["calendars/src/test/resources/ical/*.ics"]
+precedence = "aggregate"
+SPDX-FileCopyrightText = "2026 Saalim Quadri <danascape@gmail.com>"
+SPDX-License-Identifier = "AGPL-3.0-or-later"

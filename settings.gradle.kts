@@ -49,6 +49,8 @@ include(":sources")
 
 include(":providers")
 
+include(":calendars")
+
 include(":sdk:api")
 
 include(":sdk:agent")
