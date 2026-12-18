@@ -92,6 +92,11 @@ private constructor(
 
     fun list(type: FileType): List<String> = backend.list(type)
 
+    fun delete(type: FileType, name: String) {
+        require(type != FileType.CONFIG && type != FileType.KEY) { "$type can't be deleted" }
+        backend.delete(type, name)
+    }
+
     private fun loadPack(id: Id): ByteArray {
         lastPack?.let { (cachedId, data) -> if (cachedId == id) return data }
         val data = backend.load(FileType.PACK, id.hex)

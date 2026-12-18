@@ -53,6 +53,10 @@ class Snapshots(private val repository: Repository) {
         }
     }
 
+    fun delete(id: Id) {
+        repository.delete(FileType.SNAPSHOT, id.hex)
+    }
+
     fun list(): List<SnapshotEntry> =
         repository
             .list(FileType.SNAPSHOT)
