@@ -37,10 +37,6 @@ constructor(
             )
     }
 
-    suspend fun backupBackend(accountId: String): Backend? =
-        (forAccount(accountId)?.backupBackend(BACKUP_FOLDER) as? ProviderResult.Success)?.value
-
-    private companion object {
-        const val BACKUP_FOLDER = "Pvot Cloud"
-    }
+    suspend fun backupBackend(accountId: String, folder: String): Backend? =
+        (forAccount(accountId)?.backupBackend(folder) as? ProviderResult.Success)?.value
 }

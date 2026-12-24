@@ -79,6 +79,21 @@ class BackupSettingsDataSourceTest {
         }
 
     @Test
+    fun aSeparateCloudFolder_isKeptAndDroppedWithAFolderLocation() =
+        runTest(UnconfinedTestDispatcher()) {
+            val testSubject = testSubject(this)
+            val separate = SavedLocation.Cloud("account-1", "jane@murena.io", "Pvot Cloud (Phone)")
+
+            testSubject.setLocation(separate)
+            assertThat(testSubject.settings.first().location).isEqualTo(separate)
+
+            testSubject.setLocation(SavedLocation.Folder("content://tree/1", "SanDisk"))
+            testSubject.setLocation(SavedLocation.Cloud("account-1", "jane@murena.io"))
+            assertThat(testSubject.settings.first().location)
+                .isEqualTo(SavedLocation.Cloud("account-1", "jane@murena.io", "Pvot Cloud"))
+        }
+
+    @Test
     fun remembersTheLastBackup() =
         runTest(UnconfinedTestDispatcher()) {
             val testSubject = testSubject(this)

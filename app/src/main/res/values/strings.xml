@@ -60,6 +60,17 @@
     <string name="onboarding_location_message_cloud">Back up to one of your cloud accounts, or pick a folder on this phone, an SD card or a USB drive. The backup is encrypted before it leaves the phone, so your provider can\'t read it.</string>
     <string name="onboarding_location_clouds">Your cloud</string>
     <string name="onboarding_location_failed">Pvot Cloud can\'t use that folder. Choose another one.</string>
+    <string name="onboarding_existing_title">There\'s already a backup here</string>
+    <string name="onboarding_existing_message_cloud">Another phone already backs up to %1$s. Enter its recovery phrase to keep both phones in the same backup, or keep a separate backup for this phone.</string>
+    <string name="onboarding_existing_message_folder">%1$s already holds a backup. Enter its recovery phrase to keep backing up there, or go back and choose another folder.</string>
+    <string name="onboarding_existing_enter">Enter recovery phrase</string>
+    <string name="onboarding_existing_separate">Separate backup for this phone</string>
+    <string name="onboarding_enter_title">Enter the recovery phrase</string>
+    <string name="onboarding_enter_message">Type the 12 words of that backup\'s recovery phrase, in order, with spaces between them.</string>
+    <string name="onboarding_enter_hint">word1 word2 word3 …</string>
+    <string name="onboarding_enter_open">Use this backup</string>
+    <string name="onboarding_enter_wrong">That phrase doesn\'t open this backup. Check the words and their order.</string>
+    <string name="onboarding_enter_failed">Pvot Cloud couldn\'t reach the backup. Check your connection and try again.</string>
     <string name="onboarding_phrase_title">Save your recovery phrase</string>
     <string name="onboarding_phrase_message">Write these 12 words down, in order. They are the only way to open your backup on a new phone, and nobody can recover them for you.</string>
     <string name="onboarding_phrase_written">I\'ve written them down</string>

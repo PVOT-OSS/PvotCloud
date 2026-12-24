@@ -26,9 +26,11 @@ import org.prauga.cloud.core.data.BackupSetupRepository
 import org.prauga.cloud.core.keys.RecoveryPhrase
 import org.prauga.cloud.core.keys.RecoveryPhraseStore
 import org.prauga.cloud.core.model.BackupCategory
+import org.prauga.cloud.core.model.BackupCheck
 import org.prauga.cloud.core.model.BackupSettings
 import org.prauga.cloud.core.model.CloudAccount
 import org.prauga.cloud.core.model.CloudProvider
+import org.prauga.cloud.core.model.PhraseCheck
 import org.prauga.cloud.core.model.SavedLocation
 import org.prauga.cloud.testing.FakeCloudAccountRepository
 
@@ -59,6 +61,35 @@ class OnboardingViewModelTest {
         override suspend fun confirmPhrase() {
             stored.value = stored.value.copy(phraseConfirmed = true)
         }
+
+        val backups = mutableMapOf<String, List<String>>()
+        var reachable = true
+
+        override suspend fun findBackup(location: SavedLocation): BackupCheck =
+            when {
+                !reachable -> BackupCheck.UNREACHABLE
+                location.key in backups -> BackupCheck.FOUND
+                else -> BackupCheck.NONE
+            }
+
+        override suspend fun checkPhrase(location: SavedLocation, words: List<String>) =
+            when {
+                !reachable -> PhraseCheck.UNREACHABLE
+                backups[location.key] == words -> PhraseCheck.OPENS
+                else -> PhraseCheck.WRONG
+            }
+
+        override suspend fun chooseSeparateBackup(location: SavedLocation.Cloud) =
+            location.copy(folder = "Pvot Cloud (Phone)").also {
+                stored.value = stored.value.copy(location = it)
+            }
+
+        private val SavedLocation.key: String
+            get() =
+                when (this) {
+                    is SavedLocation.Cloud -> "$accountId/$folder"
+                    is SavedLocation.Folder -> uri
+                }
     }
 
     private class FakeStore : RecoveryPhraseStore {
@@ -125,6 +156,55 @@ class OnboardingViewModelTest {
         assertThat(testSubject.state.value.locationName).isEqualTo("jane@murena.io")
         assertThat(setup.stored.value.location)
             .isEqualTo(SavedLocation.Cloud("acc", "jane@murena.io"))
+    }
+
+    @Test
+    fun anAccountWithABackup_asksForItsPhraseAndOpensIt() {
+        val phrase = RecoveryPhrase.generate()
+        setup.backups["acc/Pvot Cloud"] = phrase
+        testSubject.onEvent(OnboardingEvent.Continue)
+        testSubject.onEvent(OnboardingEvent.CloudPicked("acc"))
+        assertThat(state.step).isEqualTo(OnboardingStep.EXISTING)
+
+        testSubject.onEvent(OnboardingEvent.UseExistingBackup)
+        testSubject.onEvent(
+            OnboardingEvent.PhraseInput(RecoveryPhrase.generate().joinToString(" "))
+        )
+        testSubject.onEvent(OnboardingEvent.SubmitPhrase)
+        assertThat(state.phraseWrong).isTrue()
+
+        testSubject.onEvent(
+            OnboardingEvent.PhraseInput("  " + phrase.joinToString("  ").uppercase())
+        )
+        testSubject.onEvent(OnboardingEvent.SubmitPhrase)
+
+        assertThat(state.step).isEqualTo(OnboardingStep.CATEGORIES)
+        assertThat(store.saved).isEqualTo(phrase)
+        assertThat(setup.stored.value.phraseConfirmed).isTrue()
+    }
+
+    @Test
+    fun aSeparateBackupForThisPhone_getsItsOwnFolderAndANewPhrase() {
+        setup.backups["acc/Pvot Cloud"] = RecoveryPhrase.generate()
+        testSubject.onEvent(OnboardingEvent.Continue)
+        testSubject.onEvent(OnboardingEvent.CloudPicked("acc"))
+
+        testSubject.onEvent(OnboardingEvent.StartSeparateBackup)
+
+        assertThat(state.step).isEqualTo(OnboardingStep.PHRASE)
+        assertThat(state.words.size).isEqualTo(12)
+        assertThat(setup.stored.value.location)
+            .isEqualTo(SavedLocation.Cloud("acc", "jane@murena.io", "Pvot Cloud (Phone)"))
+    }
+
+    @Test
+    fun anUnreachableLocation_staysOnTheLocationStep() {
+        setup.reachable = false
+        testSubject.onEvent(OnboardingEvent.Continue)
+        testSubject.onEvent(OnboardingEvent.CloudPicked("acc"))
+
+        assertThat(state.step).isEqualTo(OnboardingStep.LOCATION)
+        assertThat(state.locationFailed).isTrue()
     }
 
     @Test

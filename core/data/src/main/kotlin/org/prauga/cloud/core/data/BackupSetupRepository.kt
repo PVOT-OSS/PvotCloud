@@ -5,7 +5,9 @@ package org.prauga.cloud.core.data
 
 import kotlinx.coroutines.flow.Flow
 import org.prauga.cloud.core.model.BackupCategory
+import org.prauga.cloud.core.model.BackupCheck
 import org.prauga.cloud.core.model.BackupSettings
+import org.prauga.cloud.core.model.PhraseCheck
 import org.prauga.cloud.core.model.SavedLocation
 
 interface BackupSetupRepository {
@@ -18,4 +20,10 @@ interface BackupSetupRepository {
     suspend fun setCategories(categories: Set<BackupCategory>)
 
     suspend fun confirmPhrase()
+
+    suspend fun findBackup(location: SavedLocation): BackupCheck
+
+    suspend fun checkPhrase(location: SavedLocation, words: List<String>): PhraseCheck
+
+    suspend fun chooseSeparateBackup(location: SavedLocation.Cloud): SavedLocation.Cloud
 }

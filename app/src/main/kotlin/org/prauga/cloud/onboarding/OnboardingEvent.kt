@@ -16,6 +16,14 @@ sealed interface OnboardingEvent {
 
     data object PhraseWritten : OnboardingEvent
 
+    data object UseExistingBackup : OnboardingEvent
+
+    data object StartSeparateBackup : OnboardingEvent
+
+    data class PhraseInput(val text: String) : OnboardingEvent
+
+    data object SubmitPhrase : OnboardingEvent
+
     data class Answer(val position: Int, val word: String) : OnboardingEvent
 
     data object CheckAnswers : OnboardingEvent

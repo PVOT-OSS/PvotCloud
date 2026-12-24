@@ -8,5 +8,13 @@ sealed interface SavedLocation {
 
     data class Folder(val uri: String, override val name: String) : SavedLocation
 
-    data class Cloud(val accountId: String, override val name: String) : SavedLocation
+    data class Cloud(
+        val accountId: String,
+        override val name: String,
+        val folder: String = DEFAULT_FOLDER,
+    ) : SavedLocation {
+        companion object {
+            const val DEFAULT_FOLDER = "Pvot Cloud"
+        }
+    }
 }

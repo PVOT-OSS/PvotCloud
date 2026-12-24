@@ -22,6 +22,7 @@ constructor(
         when (location) {
             is SavedLocation.Folder ->
                 SafBackend(SafDocumentTree(context.contentResolver, Uri.parse(location.uri)))
-            is SavedLocation.Cloud -> accountClients.backupBackend(location.accountId)
+            is SavedLocation.Cloud ->
+                accountClients.backupBackend(location.accountId, location.folder)
         }
 }

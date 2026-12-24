@@ -6,8 +6,10 @@ package org.prauga.cloud.core.data
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
+import android.os.Build
 import android.provider.DocumentsContract
 import dagger.hilt.android.qualifiers.ApplicationContext
+import java.io.IOException
 import javax.inject.Inject
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.flow.Flow
@@ -16,8 +18,15 @@ import kotlinx.coroutines.withContext
 import org.prauga.cloud.core.datastore.BackupSettingsDataSource
 import org.prauga.cloud.core.datastore.CloudAccountsDataSource
 import org.prauga.cloud.core.model.BackupCategory
+import org.prauga.cloud.core.model.BackupCheck
 import org.prauga.cloud.core.model.BackupSettings
+import org.prauga.cloud.core.model.PhraseCheck
 import org.prauga.cloud.core.model.SavedLocation
+import org.prauga.cloud.repo.FileType
+import org.prauga.cloud.repo.Repository
+import org.prauga.cloud.repo.RepositoryException
+import org.prauga.cloud.repo.RepositoryLayout
+import org.prauga.cloud.repo.ZstdCompressor
 
 class DefaultBackupSetupRepository
 @Inject
@@ -25,6 +34,7 @@ constructor(
     @ApplicationContext private val context: Context,
     private val dataSource: BackupSettingsDataSource,
     private val accounts: CloudAccountsDataSource,
+    private val backends: BackupBackends,
     @IoDispatcher private val ioDispatcher: CoroutineDispatcher,
 ) : BackupSetupRepository {
 
@@ -56,6 +66,43 @@ constructor(
         dataSource.setCategories(categories)
 
     override suspend fun confirmPhrase() = dataSource.setPhraseConfirmed(true)
+
+    override suspend fun findBackup(location: SavedLocation): BackupCheck =
+        withContext(ioDispatcher) {
+            try {
+                val backend =
+                    backends.forLocation(location) ?: return@withContext BackupCheck.UNREACHABLE
+                if (backend.exists(FileType.CONFIG, RepositoryLayout.CONFIG_NAME)) BackupCheck.FOUND
+                else BackupCheck.NONE
+            } catch (_: IOException) {
+                BackupCheck.UNREACHABLE
+            } catch (_: SecurityException) {
+                BackupCheck.UNREACHABLE
+            }
+        }
+
+    override suspend fun checkPhrase(location: SavedLocation, words: List<String>): PhraseCheck =
+        withContext(ioDispatcher) {
+            try {
+                val backend =
+                    backends.forLocation(location) ?: return@withContext PhraseCheck.UNREACHABLE
+                Repository.open(backend, ZstdCompressor(), words.joinToString(" "))
+                PhraseCheck.OPENS
+            } catch (_: RepositoryException.WrongPassword) {
+                PhraseCheck.WRONG
+            } catch (_: RepositoryException) {
+                PhraseCheck.UNREACHABLE
+            } catch (_: IOException) {
+                PhraseCheck.UNREACHABLE
+            } catch (_: SecurityException) {
+                PhraseCheck.UNREACHABLE
+            }
+        }
+
+    override suspend fun chooseSeparateBackup(location: SavedLocation.Cloud): SavedLocation.Cloud =
+        location.copy(folder = "${SavedLocation.Cloud.DEFAULT_FOLDER} (${Build.MODEL})").also {
+            dataSource.setLocation(it)
+        }
 
     private fun displayName(tree: Uri): String {
         val documentId = DocumentsContract.getTreeDocumentId(tree)

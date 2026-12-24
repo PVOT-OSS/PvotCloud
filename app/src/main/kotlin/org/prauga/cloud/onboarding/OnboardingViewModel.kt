@@ -21,6 +21,8 @@ import org.prauga.cloud.core.data.BackupSetupRepository
 import org.prauga.cloud.core.data.CloudAccountRepository
 import org.prauga.cloud.core.keys.RecoveryPhrase
 import org.prauga.cloud.core.keys.RecoveryPhraseStore
+import org.prauga.cloud.core.model.BackupCheck
+import org.prauga.cloud.core.model.PhraseCheck
 import org.prauga.cloud.core.model.SavedLocation
 
 @HiltViewModel
@@ -61,6 +63,10 @@ internal constructor(
             is OnboardingEvent.LocationPicked ->
                 event.treeUri?.let { uri -> choose { setup.chooseLocation(uri) } }
             is OnboardingEvent.CloudPicked -> choose { setup.chooseCloud(event.accountId) }
+            OnboardingEvent.UseExistingBackup,
+            OnboardingEvent.StartSeparateBackup,
+            is OnboardingEvent.PhraseInput,
+            OnboardingEvent.SubmitPhrase -> onExistingBackupEvent(event)
             OnboardingEvent.PhraseWritten ->
                 mutableState.update {
                     it.copy(
@@ -92,21 +98,91 @@ internal constructor(
         }
     }
 
+    private fun onExistingBackupEvent(event: OnboardingEvent) {
+        when (event) {
+            OnboardingEvent.UseExistingBackup ->
+                mutableState.update {
+                    it.copy(
+                        step = OnboardingStep.ENTER_PHRASE,
+                        phraseInput = "",
+                        phraseWrong = false,
+                    )
+                }
+            OnboardingEvent.StartSeparateBackup -> startSeparateBackup()
+            is OnboardingEvent.PhraseInput ->
+                mutableState.update {
+                    it.copy(phraseInput = event.text, phraseWrong = false, checkFailed = false)
+                }
+            OnboardingEvent.SubmitPhrase -> submitPhrase()
+            else -> Unit
+        }
+    }
+
     private fun choose(pick: suspend () -> SavedLocation?) {
         mutableState.update { it.copy(busy = true, locationFailed = false) }
         viewModelScope.launch {
             val location = pick()
-            mutableState.update {
-                if (location == null) {
-                    it.copy(busy = false, locationFailed = true)
-                } else {
+            if (location == null) {
+                mutableState.update { it.copy(busy = false, locationFailed = true) }
+            } else {
+                arrive(location)
+            }
+        }
+    }
+
+    private suspend fun arrive(location: SavedLocation) {
+        val check = setup.findBackup(location)
+        mutableState.update {
+            when (check) {
+                BackupCheck.NONE ->
                     it.copy(
                         busy = false,
+                        chosen = location,
                         locationName = location.name,
                         step = OnboardingStep.PHRASE,
                         words = RecoveryPhrase.generate(),
                     )
+                BackupCheck.FOUND ->
+                    it.copy(
+                        busy = false,
+                        chosen = location,
+                        locationName = location.name,
+                        step = OnboardingStep.EXISTING,
+                    )
+                BackupCheck.UNREACHABLE -> it.copy(busy = false, locationFailed = true)
+            }
+        }
+    }
+
+    private fun startSeparateBackup() {
+        val chosen = mutableState.value.chosen as? SavedLocation.Cloud ?: return
+        mutableState.update { it.copy(busy = true) }
+        viewModelScope.launch { arrive(setup.chooseSeparateBackup(chosen)) }
+    }
+
+    private fun submitPhrase() {
+        val current = mutableState.value
+        val location = current.chosen ?: return
+        val words =
+            current.phraseInput.trim().lowercase().split(WHITESPACE).filter(String::isNotEmpty)
+        if (!RecoveryPhrase.isValid(words)) {
+            mutableState.update { it.copy(phraseWrong = true) }
+            return
+        }
+        mutableState.update { it.copy(busy = true, phraseWrong = false, checkFailed = false) }
+        viewModelScope.launch {
+            when (setup.checkPhrase(location, words)) {
+                PhraseCheck.OPENS -> {
+                    phraseStore.save(words)
+                    setup.confirmPhrase()
+                    mutableState.update {
+                        it.copy(busy = false, step = OnboardingStep.CATEGORIES, phraseInput = "")
+                    }
                 }
+                PhraseCheck.WRONG ->
+                    mutableState.update { it.copy(busy = false, phraseWrong = true) }
+                PhraseCheck.UNREACHABLE ->
+                    mutableState.update { it.copy(busy = false, checkFailed = true) }
             }
         }
     }
@@ -142,5 +218,9 @@ internal constructor(
             setup.setCategories(categories)
             mutableState.update { it.copy(busy = false, step = OnboardingStep.DONE) }
         }
+    }
+
+    private companion object {
+        val WHITESPACE = Regex("\\s+")
     }
 }

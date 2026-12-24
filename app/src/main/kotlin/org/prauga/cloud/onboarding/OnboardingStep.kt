@@ -6,6 +6,8 @@ package org.prauga.cloud.onboarding
 enum class OnboardingStep {
     WELCOME,
     LOCATION,
+    EXISTING,
+    ENTER_PHRASE,
     PHRASE,
     CONFIRM,
     CATEGORIES,

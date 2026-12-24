@@ -69,6 +69,8 @@ private fun OnboardingSheets(
                 onClose,
                 modifier,
             )
+        OnboardingStep.EXISTING -> ExistingBackupSheet(state, visible, onEvent, onClose, modifier)
+        OnboardingStep.ENTER_PHRASE -> EnterPhraseSheet(state, visible, onEvent, onClose, modifier)
         OnboardingStep.PHRASE -> PhraseSheet(state, visible, onEvent, modifier)
         OnboardingStep.CONFIRM -> ConfirmSheet(state, visible, onEvent, modifier)
         OnboardingStep.CATEGORIES -> CategoriesSheet(state, visible, onEvent, modifier)

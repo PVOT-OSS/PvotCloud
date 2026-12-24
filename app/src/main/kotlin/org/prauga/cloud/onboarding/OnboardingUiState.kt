@@ -4,12 +4,17 @@
 package org.prauga.cloud.onboarding
 
 import org.prauga.cloud.core.model.BackupCategory
+import org.prauga.cloud.core.model.SavedLocation
 
 data class OnboardingUiState(
     val step: OnboardingStep = OnboardingStep.WELCOME,
     val busy: Boolean = false,
     val locationName: String? = null,
     val locationFailed: Boolean = false,
+    val chosen: SavedLocation? = null,
+    val phraseInput: String = "",
+    val phraseWrong: Boolean = false,
+    val checkFailed: Boolean = false,
     val clouds: List<CloudChoice> = emptyList(),
     val words: List<String> = emptyList(),
     val questions: List<ConfirmQuestion> = emptyList(),
