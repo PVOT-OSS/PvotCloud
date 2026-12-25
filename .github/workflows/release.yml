@@ -1,0 +1,102 @@
+# SPDX-FileCopyrightText: 2026 Saalim Quadri <danascape@gmail.com>
+# SPDX-License-Identifier: Apache-2.0
+
+name: Release
+
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Tag to release, such as v1.0.0"
+        required: true
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    env:
+      TAG: ${{ inputs.tag || github.ref_name }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ env.TAG }}
+          submodules: recursive
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+
+      - uses: gradle/actions/setup-gradle@v4
+
+      - name: Check the tag matches the app version
+        id: version
+        run: |
+          major=$(sed -n 's/^ *val versionMajor = //p' build.gradle.kts)
+          minor=$(sed -n 's/^ *val versionMinor = //p' build.gradle.kts)
+          patch=$(sed -n 's/^ *val versionPatch = //p' build.gradle.kts)
+          app="$major.$minor.$patch"
+          if [ "v$app" != "$TAG" ]; then
+            echo "Tag $TAG doesn't match the app version $app in build.gradle.kts" >&2
+            exit 1
+          fi
+          sdk=$(sed -n 's/^pvot.sdkVersion=//p' gradle.properties)
+          echo "app=$app" >> "$GITHUB_OUTPUT"
+          echo "sdk=$sdk" >> "$GITHUB_OUTPUT"
+
+      - name: Build, test and lint
+        run: ./gradlew spotlessCheck detekt lintDebug testDebugUnitTest assembleDebug :sdk:api:assembleRelease :sdk:agent:assembleRelease --stacktrace
+
+      - name: Check out the Maven repository (gh-pages)
+        run: |
+          git fetch origin gh-pages:gh-pages || true
+          if git show-ref --quiet refs/heads/gh-pages; then
+            git worktree add pages gh-pages
+          else
+            git worktree add --orphan -b gh-pages pages
+          fi
+
+      - name: Publish the SDK unless this version is already out
+        id: sdk
+        run: |
+          if [ -d "pages/maven/org/prauga/cloud/sdk-api/${{ steps.version.outputs.sdk }}" ]; then
+            echo "SDK ${{ steps.version.outputs.sdk }} is already published; keeping it"
+            echo "published=false" >> "$GITHUB_OUTPUT"
+          else
+            ./gradlew :sdk:api:publishReleasePublicationToReleaseRepository \
+              :sdk:agent:publishReleasePublicationToReleaseRepository -PreleaseRepo="$PWD/pages/maven"
+            echo "published=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Push the Maven repository
+        if: steps.sdk.outputs.published == 'true'
+        working-directory: pages
+        run: |
+          touch .nojekyll
+          git add -A
+          git -c user.name="github-actions[bot]" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" \
+            commit -m "Pvot Cloud SDK ${{ steps.version.outputs.sdk }}"
+          git push origin gh-pages
+
+      - name: Create the GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          sdk=${{ steps.version.outputs.sdk }}
+          cp sdk/api/build/outputs/aar/api-release.aar "sdk-api-$sdk.aar"
+          cp sdk/agent/build/outputs/aar/agent-release.aar "sdk-agent-$sdk.aar"
+          gh release create "$TAG" \
+            --verify-tag \
+            --title "Pvot Cloud ${{ steps.version.outputs.app }}" \
+            --generate-notes \
+            --notes "SDK $sdk: add maven(\"https://pvot-oss.github.io/PvotCloud/maven\") and depend on org.prauga.cloud:sdk-agent:$sdk." \
+            "sdk-api-$sdk.aar" "sdk-agent-$sdk.aar"
