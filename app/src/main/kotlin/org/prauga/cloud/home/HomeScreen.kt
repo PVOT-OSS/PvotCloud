@@ -43,7 +43,7 @@ import org.prauga.cloud.core.model.BackupOverview
 import org.prauga.cloud.core.model.BackupSchedule
 import org.prauga.cloud.core.model.VerifyOutcome
 import org.prauga.cloud.onboarding.OnboardingFlow
-import org.prauga.cloud.permissions.mediaPermissions
+import org.prauga.cloud.permissions.backupPermissions
 import org.prauga.cloud.permissions.rememberPermissionRequest
 
 @Composable
@@ -69,7 +69,13 @@ fun HomeScreen(
         state = state,
         onEvent = viewModel::onEvent,
         onSetUp = { settingUp = true },
-        onBackUpNow = { askThenBackUp(mediaPermissions()) },
+        onBackUpNow = {
+            val chosen =
+                (state as? UiState.Success)?.data?.overview?.categories.orEmpty().map {
+                    it.category
+                }
+            askThenBackUp(backupPermissions(chosen))
+        },
         actions =
             HomeActions(
                 onOpenApps = onOpenApps,

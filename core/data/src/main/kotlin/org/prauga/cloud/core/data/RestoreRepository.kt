@@ -3,6 +3,7 @@
 
 package org.prauga.cloud.core.data
 
+import java.io.File
 import org.prauga.cloud.core.model.BrowseItem
 import org.prauga.cloud.core.model.RestoreOpen
 import org.prauga.cloud.core.model.RestoreSummary
@@ -25,6 +26,9 @@ interface RestoreRepository {
         targetTreeUri: String,
         onProgress: (restored: Int) -> Unit,
     ): RestoreSummary
+
+    /** Copies one file out of the backup into the app's cache, for handing to another app. */
+    suspend fun extract(snapshotId: String, path: String): File?
 
     fun close()
 }

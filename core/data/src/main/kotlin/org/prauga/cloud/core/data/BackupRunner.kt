@@ -42,6 +42,8 @@ import org.prauga.cloud.sdk.ResultCode
 import org.prauga.cloud.sdk.host.AppBackup
 import org.prauga.cloud.sdk.host.AppResult
 import org.prauga.cloud.sources.MediaStoreSource
+import org.prauga.cloud.sources.calendars.CalendarsSource
+import org.prauga.cloud.sources.contacts.ContactsSource
 
 class BackupRunner
 @Inject
@@ -117,6 +119,7 @@ constructor(
             roots += media.tree(items)
             counts[BackupCategory.PHOTOS] = CategoryCount(items.size, items.sumOf { it.size })
         }
+        addPersonalData(categories, roots, counts)
         val appResults = exportApps(current, roots, counts)
         val totalFiles = counts.values.sumOf { it.items }
         val totalBytes = counts.values.sumOf { it.bytes }
@@ -138,6 +141,32 @@ constructor(
         File(context.cacheDir, APP_EXPORT_DIR).deleteRecursively()
         return RunResult.Success(result.files, result.bytes)
     }
+
+    private fun addPersonalData(
+        categories: Set<BackupCategory>,
+        roots: MutableList<SourceEntry>,
+        counts: MutableMap<BackupCategory, CategoryCount>,
+    ) {
+        if (BackupCategory.CONTACTS in categories && granted(Manifest.permission.READ_CONTACTS)) {
+            val source = ContactsSource(context.contentResolver)
+            val cards = source.cards()
+            if (cards.isNotEmpty()) {
+                roots += source.tree(cards)
+                counts[BackupCategory.CONTACTS] = CategoryCount(cards.size, 0)
+            }
+        }
+        if (BackupCategory.CALENDARS in categories && granted(Manifest.permission.READ_CALENDAR)) {
+            val source = CalendarsSource(context.contentResolver)
+            val calendars = source.calendars()
+            if (calendars.isNotEmpty()) {
+                roots += source.tree(calendars)
+                counts[BackupCategory.CALENDARS] = CategoryCount(calendars.sumOf { it.events }, 0)
+            }
+        }
+    }
+
+    private fun granted(permission: String) =
+        context.checkSelfPermission(permission) == PackageManager.PERMISSION_GRANTED
 
     private suspend fun exportApps(
         current: BackupSettings,

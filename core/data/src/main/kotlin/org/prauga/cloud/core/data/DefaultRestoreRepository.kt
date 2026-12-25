@@ -6,6 +6,7 @@ package org.prauga.cloud.core.data
 import android.content.Context
 import android.net.Uri
 import dagger.hilt.android.qualifiers.ApplicationContext
+import java.io.File
 import java.io.IOException
 import javax.inject.Inject
 import kotlinx.coroutines.CoroutineDispatcher
@@ -123,6 +124,28 @@ constructor(
             RestoreSummary(copier.restored, copier.failed)
         }
 
+    override suspend fun extract(snapshotId: String, path: String): File? =
+        withContext(ioDispatcher) {
+            val reader = restore ?: return@withContext null
+            val tree = trees[snapshotId] ?: return@withContext null
+            val node =
+                reader.list(tree, path.substringBeforeLast('/', "")).orEmpty().firstOrNull {
+                    it.name == path.substringAfterLast('/') && it.type == NodeType.FILE
+                } ?: return@withContext null
+            val directory = File(context.cacheDir, IMPORT_DIR)
+            directory.deleteRecursively()
+            val target = File(directory, node.name)
+            try {
+                directory.mkdirs()
+                reader.open(node).use { input -> target.outputStream().use { input.copyTo(it) } }
+                target
+            } catch (_: IOException) {
+                null
+            } catch (_: RepositoryException) {
+                null
+            }
+        }
+
     override fun close() {
         repository = null
         restore = null
@@ -159,5 +182,9 @@ constructor(
                 failed++
             }
         }
+    }
+
+    private companion object {
+        const val IMPORT_DIR = "import"
     }
 }

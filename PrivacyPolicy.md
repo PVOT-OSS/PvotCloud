@@ -5,7 +5,7 @@ SPDX-License-Identifier: Apache-2.0
 
 # Privacy Policy — Pvot Cloud
 
-_Effective 16 December 2026_
+_Effective 25 December 2026_
 
 Pvot Cloud (package `org.prauga.cloud`) is an app published by Saalim Quadri for PVOT-OSS. This
 policy explains what the app does with your data.
@@ -55,14 +55,20 @@ Your cloud provider's own privacy policy covers what it does with your account.
 
 ## Permissions
 
-- **Network access** (`INTERNET`): to reach the servers of the cloud accounts you sign in to. Your
-  backups are not sent over the network.
+- **Network access** (`INTERNET`): to reach the servers of the cloud accounts you sign in to. A
+  backup kept in a cloud account is encrypted on the phone before it is sent.
 
 - **Photos and videos** (`READ_MEDIA_IMAGES`, `READ_MEDIA_VIDEO`, `READ_MEDIA_VISUAL_USER_SELECTED`,
   or `READ_EXTERNAL_STORAGE` on Android 12 and older): to back up your photos and videos. If you
   allow only some photos, only those are backed up.
 - **Photo location** (`ACCESS_MEDIA_LOCATION`): to copy photos with the location they were taken at
   intact, so a restored photo is identical to the original.
+- **Contacts** (`READ_CONTACTS`): to back up your contacts, if you choose Contacts. They are saved
+  in the encrypted backup as a vCard file. The app never changes your contacts; restoring hands the
+  file to your contacts app, which imports it.
+- **Calendar** (`READ_CALENDAR`): to back up your calendars, if you choose Calendars. They are
+  saved in the encrypted backup as iCalendar files. The app never changes your calendars;
+  restoring hands a file to your calendar app, which imports it.
 - **Notifications** (`POST_NOTIFICATIONS`): to show a backup's progress.
 - **Foreground service** (`FOREGROUND_SERVICE`, `FOREGROUND_SERVICE_DATA_SYNC`): to keep a backup
   running when you leave the app.

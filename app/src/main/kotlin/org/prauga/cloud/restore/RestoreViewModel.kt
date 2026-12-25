@@ -7,9 +7,12 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
 import javax.inject.Inject
+import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import org.prauga.cloud.core.data.RestoreRepository
@@ -20,6 +23,8 @@ class RestoreViewModel @Inject constructor(private val repository: RestoreReposi
     ViewModel() {
     private val mutableState = MutableStateFlow(RestoreUiState())
     val state: StateFlow<RestoreUiState> = mutableState.asStateFlow()
+    private val effects = Channel<RestoreEffect>(Channel.BUFFERED)
+    val effect: Flow<RestoreEffect> = effects.receiveAsFlow()
 
     init {
         open()
@@ -40,6 +45,7 @@ class RestoreViewModel @Inject constructor(private val repository: RestoreReposi
                     )
                 }
             is RestoreEvent.RestoreTo -> restoreTo(event.treeUri)
+            is RestoreEvent.Import -> import(event.path)
             RestoreEvent.DismissSummary ->
                 mutableState.update { it.copy(summary = null, selected = emptySet()) }
         }
@@ -74,6 +80,14 @@ class RestoreViewModel @Inject constructor(private val repository: RestoreReposi
         viewModelScope.launch {
             val items = repository.children(snapshot.id, path)
             mutableState.update { it.copy(loading = false, items = items) }
+        }
+    }
+
+    private fun import(path: String) {
+        val snapshot = mutableState.value.snapshot ?: return
+        viewModelScope.launch {
+            val file = repository.extract(snapshot.id, path)
+            effects.send(if (file == null) RestoreEffect.ImportFailed else RestoreEffect.Open(file))
         }
     }
 

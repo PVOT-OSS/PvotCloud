@@ -54,6 +54,8 @@ class RestoreViewModelTest {
             return RestoreSummary(paths.size, 0)
         }
 
+        override suspend fun extract(snapshotId: String, path: String): java.io.File? = null
+
         override fun close() = Unit
     }
 

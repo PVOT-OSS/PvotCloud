@@ -3,8 +3,11 @@
 
 package org.prauga.cloud.restore
 
+import android.content.ActivityNotFoundException
+import android.content.Intent
 import android.text.format.DateUtils
 import android.text.format.Formatter
+import android.widget.Toast
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -15,6 +18,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.material3.Icon
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -22,6 +26,7 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import androidx.core.content.FileProvider
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.prauga.pvot.coreui.PvotEmptyContent
@@ -36,6 +41,7 @@ import com.prauga.pvot.designsystem.components.list.PvotListGroup
 import com.prauga.pvot.designsystem.components.list.PvotListRow
 import com.prauga.pvot.designsystem.navigation.PvotTopBar
 import com.prauga.pvot.designsystem.theme.PvotSpacing
+import kotlinx.coroutines.flow.Flow
 import org.prauga.cloud.R
 import org.prauga.cloud.core.model.BrowseItem
 import org.prauga.cloud.core.model.RestoreOpen
@@ -47,6 +53,7 @@ fun RestoreScreen(
     viewModel: RestoreViewModel = hiltViewModel(),
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
+    ImportEffects(viewModel.effect)
     val back = {
         if (state.snapshot == null && !state.restoring) onBack()
         else viewModel.onEvent(RestoreEvent.Back)
@@ -195,8 +202,11 @@ private fun FolderList(
                         PvotListRow(
                             title = entry.name,
                             supportingText =
-                                if (entry.isDirectory) null
-                                else Formatter.formatShortFileSize(context, entry.size),
+                                when {
+                                    entry.isDirectory -> null
+                                    importable(entry) -> stringResource(R.string.restore_tap_import)
+                                    else -> Formatter.formatShortFileSize(context, entry.size)
+                                },
                             leading = { RowIcon(icon(entry)) },
                             trailing =
                                 if (chosen) {
@@ -206,11 +216,56 @@ private fun FolderList(
                                 },
                             selected = chosen,
                             onClick = {
-                                if (entry.isDirectory) onEvent(RestoreEvent.OpenFolder(entry.path))
-                                else onEvent(RestoreEvent.Toggle(entry.path))
+                                when {
+                                    entry.isDirectory ->
+                                        onEvent(RestoreEvent.OpenFolder(entry.path))
+                                    importable(entry) -> onEvent(RestoreEvent.Import(entry.path))
+                                    else -> onEvent(RestoreEvent.Toggle(entry.path))
+                                }
                             },
                             onLongClick = { onEvent(RestoreEvent.Toggle(entry.path)) },
                         )
+                    }
+                }
+            }
+        }
+    }
+}
+
+private fun importable(entry: BrowseItem): Boolean = mimeType(entry.name) != null
+
+private fun mimeType(name: String): String? =
+    when (name.substringAfterLast('.', "").lowercase()) {
+        "vcf" -> "text/x-vcard"
+        "ics" -> "text/calendar"
+        else -> null
+    }
+
+@Composable
+private fun ImportEffects(effects: Flow<RestoreEffect>) {
+    val context = LocalContext.current
+    val failed = stringResource(R.string.restore_import_failed)
+    val noApp = stringResource(R.string.restore_import_no_app)
+    LaunchedEffect(effects) {
+        effects.collect { effect ->
+            when (effect) {
+                RestoreEffect.ImportFailed ->
+                    Toast.makeText(context, failed, Toast.LENGTH_LONG).show()
+                is RestoreEffect.Open -> {
+                    val uri =
+                        FileProvider.getUriForFile(
+                            context,
+                            "${context.packageName}.import",
+                            effect.file,
+                        )
+                    val view =
+                        Intent(Intent.ACTION_VIEW)
+                            .setDataAndType(uri, mimeType(effect.file.name))
+                            .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                    try {
+                        context.startActivity(view)
+                    } catch (_: ActivityNotFoundException) {
+                        Toast.makeText(context, noApp, Toast.LENGTH_LONG).show()
                     }
                 }
             }

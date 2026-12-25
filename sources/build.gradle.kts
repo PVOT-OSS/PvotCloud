@@ -5,4 +5,7 @@ plugins { alias(libs.plugins.pvot.android.library) }
 
 android { namespace = "org.prauga.cloud.sources" }
 
-dependencies { api(project(":repo")) }
+dependencies {
+    api(project(":repo"))
+    implementation(project(":calendars"))
+}

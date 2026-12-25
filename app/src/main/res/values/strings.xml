@@ -63,6 +63,9 @@
     </plurals>
     <string name="restore_done_with_failures">%1$d files were restored, and %2$d couldn\'t be.</string>
     <string name="restore_ok">OK</string>
+    <string name="restore_tap_import">Tap to import, or hold to restore as a file</string>
+    <string name="restore_import_failed">Couldn\'t read this file from the backup</string>
+    <string name="restore_import_no_app">No app on this phone can import this file</string>
     <string name="home_value_show">Show</string>
     <string name="home_phrase_check_title">Show your recovery phrase</string>
     <string name="home_phrase_title">Your recovery phrase</string>
