@@ -30,5 +30,8 @@ interface RestoreRepository {
     /** Copies one file out of the backup into the app's cache, for handing to another app. */
     suspend fun extract(snapshotId: String, path: String): File?
 
+    /** Whether the snapshot holds app data, which apps restore themselves from Apps. */
+    suspend fun hasAppData(snapshotId: String): Boolean
+
     fun close()
 }

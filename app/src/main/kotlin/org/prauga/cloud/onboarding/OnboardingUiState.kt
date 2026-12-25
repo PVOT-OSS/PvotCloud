@@ -22,6 +22,7 @@ data class OnboardingUiState(
     val answersWrong: Boolean = false,
     val categories: Set<BackupCategory> = BackupCategory.entries.toSet(),
     val moving: Boolean = false,
+    val joined: Boolean = false,
     val previous: SavedLocation? = null,
 ) {
     val allAnswered: Boolean

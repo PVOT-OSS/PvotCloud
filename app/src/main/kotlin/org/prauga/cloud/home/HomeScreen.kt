@@ -87,6 +87,11 @@ fun HomeScreen(
     OnboardingFlow(
         visible = settingUp || moving,
         moving = moving,
+        onRestore = {
+            settingUp = false
+            moving = false
+            onOpenRestore()
+        },
         onClose = {
             settingUp = false
             moving = false

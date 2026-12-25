@@ -222,6 +222,7 @@ internal constructor(
                             step =
                                 if (it.moving) OnboardingStep.DONE else OnboardingStep.CATEGORIES,
                             phraseInput = "",
+                            joined = true,
                         )
                     }
                 }

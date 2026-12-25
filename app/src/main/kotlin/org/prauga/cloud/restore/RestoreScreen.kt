@@ -49,6 +49,7 @@ import org.prauga.cloud.core.model.RestoreOpen
 @Composable
 fun RestoreScreen(
     onBack: () -> Unit,
+    onOpenApps: () -> Unit,
     modifier: Modifier = Modifier,
     viewModel: RestoreViewModel = hiltViewModel(),
 ) {
@@ -65,7 +66,7 @@ fun RestoreScreen(
         }
     Column(modifier.fillMaxSize()) {
         PvotTopBar(title = title(state), onBack = back)
-        RestoreBody(state, viewModel::onEvent, Modifier.weight(1f))
+        RestoreBody(state, viewModel::onEvent, onOpenApps, Modifier.weight(1f))
         if (state.snapshot != null && state.selected.isNotEmpty()) {
             PvotButton(
                 text =
@@ -122,6 +123,7 @@ private fun title(state: RestoreUiState): String =
 private fun RestoreBody(
     state: RestoreUiState,
     onEvent: (RestoreEvent) -> Unit,
+    onOpenApps: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val failure = state.failure
@@ -151,7 +153,7 @@ private fun RestoreBody(
                 ),
                 modifier,
             )
-        else -> FolderList(state, onEvent, modifier)
+        else -> FolderList(state, onEvent, onOpenApps, modifier)
     }
 }
 
@@ -190,10 +192,14 @@ private fun SnapshotList(
 private fun FolderList(
     state: RestoreUiState,
     onEvent: (RestoreEvent) -> Unit,
+    onOpenApps: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val context = LocalContext.current
     PvotScreen(modifier.fillMaxSize()) {
+        if (state.path.isEmpty()) {
+            item { RestorePhoneGroup(state, onEvent, onOpenApps, Modifier.fillMaxWidth()) }
+        }
         item {
             PvotListGroup(Modifier.fillMaxWidth()) {
                 state.items.forEach { entry ->

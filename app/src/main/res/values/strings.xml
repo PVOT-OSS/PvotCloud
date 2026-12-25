@@ -71,6 +71,12 @@
     </plurals>
     <string name="restore_done_with_failures">%1$d files were restored, and %2$d couldn\'t be.</string>
     <string name="restore_ok">OK</string>
+    <string name="restore_phone">Restore this phone</string>
+    <string name="restore_phone_files">Restore all files</string>
+    <string name="restore_phone_files_summary">Photos, videos and folders, copied into a folder you choose</string>
+    <string name="restore_phone_import">Import %1$s</string>
+    <string name="restore_phone_apps">Restore app data</string>
+    <string name="restore_phone_apps_summary">Install your apps first, then restore each one</string>
     <string name="restore_tap_import">Tap to import, or hold to restore as a file</string>
     <string name="restore_import_failed">Couldn\'t read this file from the backup</string>
     <string name="restore_import_no_app">No app on this phone can import this file</string>
@@ -130,6 +136,7 @@
     <string name="onboarding_done_title">You\'re all set</string>
     <string name="onboarding_done_message">Backups will go to %1$s, encrypted with your recovery phrase.</string>
     <string name="onboarding_done">Done</string>
+    <string name="onboarding_restore_now">Restore from this backup</string>
     <string name="onboarding_moved_message">Backups will now go to %1$s. Earlier backups stay in %2$s until you delete them.</string>
 
     <string name="home_back_up_now">Back up now</string>

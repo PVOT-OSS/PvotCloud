@@ -20,4 +20,6 @@ data class RestoreUiState(
     val restoring: Boolean = false,
     val restored: Int = 0,
     val summary: RestoreSummary? = null,
+    val importable: List<BrowseItem> = emptyList(),
+    val hasAppData: Boolean = false,
 )

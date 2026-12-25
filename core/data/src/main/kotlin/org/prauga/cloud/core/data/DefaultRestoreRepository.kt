@@ -146,6 +146,13 @@ constructor(
             }
         }
 
+    override suspend fun hasAppData(snapshotId: String): Boolean =
+        withContext(ioDispatcher) {
+            val reader = restore ?: return@withContext false
+            val tree = trees[snapshotId] ?: return@withContext false
+            reader.list(tree, "").orEmpty().any { it.name == AppBackup.APPS }
+        }
+
     override fun close() {
         repository = null
         restore = null

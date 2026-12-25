@@ -44,7 +44,8 @@ class RestoreViewModel @Inject constructor(private val repository: RestoreReposi
                             else it.selected + event.path
                     )
                 }
-            is RestoreEvent.RestoreTo -> restoreTo(event.treeUri)
+            is RestoreEvent.RestoreTo -> restoreTo(event.treeUri, mutableState.value.selected)
+            is RestoreEvent.RestoreAllTo -> restoreTo(event.treeUri, everyFile())
             is RestoreEvent.Import -> import(event.path)
             RestoreEvent.DismissSummary ->
                 mutableState.update { it.copy(summary = null, selected = emptySet()) }
@@ -72,7 +73,17 @@ class RestoreViewModel @Inject constructor(private val repository: RestoreReposi
         val snapshot = mutableState.value.snapshots.firstOrNull { it.id == id } ?: return
         mutableState.update { it.copy(snapshot = snapshot, selected = emptySet()) }
         browse("")
+        viewModelScope.launch {
+            val importable =
+                PERSONAL.flatMap { folder -> repository.children(id, folder) }
+                    .filter { !it.isDirectory }
+            val apps = repository.hasAppData(id)
+            mutableState.update { it.copy(importable = importable, hasAppData = apps) }
+        }
     }
+
+    private fun everyFile(): Set<String> =
+        mutableState.value.items.map { it.path }.filterNot { it in PERSONAL }.toSet()
 
     private fun browse(path: String) {
         val snapshot = mutableState.value.snapshot ?: return
@@ -101,17 +112,22 @@ class RestoreViewModel @Inject constructor(private val repository: RestoreReposi
         }
     }
 
-    private fun restoreTo(treeUri: String) {
+    private fun restoreTo(treeUri: String, paths: Set<String>) {
         val current = mutableState.value
         val snapshot = current.snapshot ?: return
-        if (current.selected.isEmpty() || current.restoring) return
+        if (paths.isEmpty() || current.restoring) return
         mutableState.update { it.copy(restoring = true, restored = 0) }
         viewModelScope.launch {
             val summary =
-                repository.restore(snapshot.id, current.selected, treeUri) { restored ->
+                repository.restore(snapshot.id, paths, treeUri) { restored ->
                     mutableState.update { it.copy(restored = restored) }
                 }
             mutableState.update { it.copy(restoring = false, summary = summary) }
         }
+    }
+
+    private companion object {
+        /** Folders whose files are imported by other apps rather than copied. */
+        val PERSONAL = listOf("contacts", "calendars")
     }
 }

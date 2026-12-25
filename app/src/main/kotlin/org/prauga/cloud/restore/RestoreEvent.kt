@@ -16,6 +16,8 @@ sealed interface RestoreEvent {
 
     data class RestoreTo(val treeUri: String) : RestoreEvent
 
+    data class RestoreAllTo(val treeUri: String) : RestoreEvent
+
     data object DismissSummary : RestoreEvent
 
     data class Import(val path: String) : RestoreEvent

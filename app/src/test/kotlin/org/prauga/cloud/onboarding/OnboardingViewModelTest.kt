@@ -216,6 +216,7 @@ class OnboardingViewModelTest {
         assertThat(state.step).isEqualTo(OnboardingStep.CATEGORIES)
         assertThat(store.saved).isEqualTo(phrase)
         assertThat(setup.stored.value.phraseConfirmed).isTrue()
+        assertThat(state.joined).isTrue()
     }
 
     @Test

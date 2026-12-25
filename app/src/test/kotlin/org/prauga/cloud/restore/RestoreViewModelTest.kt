@@ -56,6 +56,8 @@ class RestoreViewModelTest {
 
         override suspend fun extract(snapshotId: String, path: String): java.io.File? = null
 
+        override suspend fun hasAppData(snapshotId: String) = false
+
         override fun close() = Unit
     }
 

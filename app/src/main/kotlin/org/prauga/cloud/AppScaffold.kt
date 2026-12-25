@@ -58,7 +58,8 @@ fun AppScaffold(addAccount: Boolean, onShowAddAccount: () -> Unit, modifier: Mod
                         },
                     )
                 Destination.APPS -> AppsScreen(onBack = home)
-                Destination.RESTORE -> RestoreScreen(onBack = home)
+                Destination.RESTORE ->
+                    RestoreScreen(onBack = home, onOpenApps = { destination = Destination.APPS })
                 Destination.SIGN_IN -> SignInScreen(onBack = home, onSignedIn = home)
                 Destination.ACCOUNT ->
                     accountId?.let { id ->

@@ -32,6 +32,7 @@ fun OnboardingFlow(
     onClose: () -> Unit,
     modifier: Modifier = Modifier,
     moving: Boolean = false,
+    onRestore: () -> Unit = {},
     viewModel: OnboardingViewModel = hiltViewModel(),
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
@@ -49,6 +50,10 @@ fun OnboardingFlow(
         visible = visible,
         onEvent = viewModel::onEvent,
         onPickFolder = { pickFolder.launch(null) },
+        onRestore = {
+            viewModel.onEvent(OnboardingEvent.Close)
+            onRestore()
+        },
         onClose = {
             viewModel.onEvent(OnboardingEvent.Close)
             onClose()
@@ -63,6 +68,7 @@ private fun OnboardingSheets(
     visible: Boolean,
     onEvent: (OnboardingEvent) -> Unit,
     onPickFolder: () -> Unit,
+    onRestore: () -> Unit,
     onClose: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -82,7 +88,7 @@ private fun OnboardingSheets(
         OnboardingStep.PHRASE -> PhraseSheet(state, visible, onEvent, modifier)
         OnboardingStep.CONFIRM -> ConfirmSheet(state, visible, onEvent, modifier)
         OnboardingStep.CATEGORIES -> CategoriesSheet(state, visible, onEvent, modifier)
-        OnboardingStep.DONE -> DoneSheet(state, visible, onClose, modifier)
+        OnboardingStep.DONE -> DoneSheet(state, visible, onRestore, onClose, modifier)
     }
 }
 
@@ -162,6 +168,7 @@ private fun LocationSheet(
 private fun DoneSheet(
     state: OnboardingUiState,
     visible: Boolean,
+    onRestore: () -> Unit,
     onClose: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -181,6 +188,9 @@ private fun DoneSheet(
         icon = { StepIcon(R.drawable.ic_t_lock) },
         primaryActionLabel = stringResource(R.string.onboarding_done),
         onPrimaryAction = onClose,
+        secondaryActionLabel =
+            if (state.joined) stringResource(R.string.onboarding_restore_now) else null,
+        onSecondaryAction = onRestore,
         onDismissRequest = onClose,
         modifier = modifier,
     )
