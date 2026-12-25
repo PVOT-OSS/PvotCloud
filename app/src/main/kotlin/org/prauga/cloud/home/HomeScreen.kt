@@ -29,7 +29,9 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.prauga.pvot.coreui.PvotErrorContent
 import com.prauga.pvot.coreui.PvotLoadingContent
 import com.prauga.pvot.coreui.UiState
+import com.prauga.pvot.designsystem.components.PvotBottomSheet
 import com.prauga.pvot.designsystem.components.PvotScreen
+import com.prauga.pvot.designsystem.components.PvotSheetItem
 import com.prauga.pvot.designsystem.components.PvotStatus
 import com.prauga.pvot.designsystem.components.PvotTileGrid
 import com.prauga.pvot.designsystem.components.button.PvotButton
@@ -61,10 +63,9 @@ fun HomeScreen(
     }
     HomeContent(
         state = state,
-        onRetry = { viewModel.onEvent(HomeEvent.Retry) },
+        onEvent = viewModel::onEvent,
         onSetUp = { settingUp = true },
         onBackUpNow = { askThenBackUp(mediaPermissions()) },
-        onVerify = { viewModel.onEvent(HomeEvent.Verify) },
         onOpenApps = onOpenApps,
         onAddAccount = onAddAccount,
         onOpenAccount = onOpenAccount,
@@ -76,10 +77,9 @@ fun HomeScreen(
 @Composable
 private fun HomeContent(
     state: UiState<HomeData>,
-    onRetry: () -> Unit,
+    onEvent: (HomeEvent) -> Unit,
     onSetUp: () -> Unit,
     onBackUpNow: () -> Unit,
-    onVerify: () -> Unit,
     onOpenApps: () -> Unit,
     onAddAccount: () -> Unit,
     onOpenAccount: (String) -> Unit,
@@ -91,15 +91,15 @@ private fun HomeContent(
             PvotErrorContent(
                 title = stringResource(R.string.home_error_title),
                 message = stringResource(R.string.home_error_message),
-                onRetry = onRetry,
+                onRetry = { onEvent(HomeEvent.Retry) },
                 modifier = modifier,
             )
         is UiState.Success ->
             Overview(
                 data = state.data,
+                onEvent = onEvent,
                 onSetUp = onSetUp,
                 onBackUpNow = onBackUpNow,
-                onVerify = onVerify,
                 onOpenApps = onOpenApps,
                 onAddAccount = onAddAccount,
                 onOpenAccount = onOpenAccount,
@@ -111,9 +111,9 @@ private fun HomeContent(
 @Composable
 private fun Overview(
     data: HomeData,
+    onEvent: (HomeEvent) -> Unit,
     onSetUp: () -> Unit,
     onBackUpNow: () -> Unit,
-    onVerify: () -> Unit,
     onOpenApps: () -> Unit,
     onAddAccount: () -> Unit,
     onOpenAccount: (String) -> Unit,
@@ -145,8 +145,15 @@ private fun Overview(
             item { WideButton(stringResource(R.string.home_back_up_now), onBackUpNow) }
         }
         item { ContentsGrid(overview) }
-        item { SecurityGroup(data, onVerify, Modifier.fillMaxWidth()) }
-        item { SettingsGroup(overview, onOpenApps, Modifier.fillMaxWidth()) }
+        item { SecurityGroup(data, { onEvent(HomeEvent.Verify) }, Modifier.fillMaxWidth()) }
+        item {
+            SettingsGroup(
+                overview,
+                onOpenApps,
+                { onEvent(HomeEvent.SetSchedule(it)) },
+                Modifier.fillMaxWidth(),
+            )
+        }
     }
 }
 
@@ -228,8 +235,19 @@ private fun verifyText(verify: VerifyState, lastVerified: Instant?): String =
 private fun SettingsGroup(
     overview: BackupOverview,
     onOpenApps: () -> Unit,
+    onSetSchedule: (BackupSchedule) -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    var choosingSchedule by rememberSaveable { mutableStateOf(false) }
+    ScheduleSheet(
+        visible = choosingSchedule,
+        current = overview.schedule,
+        onChoose = {
+            choosingSchedule = false
+            onSetSchedule(it)
+        },
+        onDismiss = { choosingSchedule = false },
+    )
     PvotListGroup(modifier) {
         item {
             ValueRow(
@@ -248,6 +266,7 @@ private fun SettingsGroup(
                         BackupSchedule.MANUAL -> R.string.home_schedule_manual
                     }
                 ),
+                onClick = { choosingSchedule = true },
             )
         }
         item {
@@ -296,5 +315,46 @@ private fun Header(modifier: Modifier = Modifier) {
             fontWeight = FontWeight.SemiBold,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
+    }
+}
+
+@Composable
+private fun ScheduleSheet(
+    visible: Boolean,
+    current: BackupSchedule,
+    onChoose: (BackupSchedule) -> Unit,
+    onDismiss: () -> Unit,
+) {
+    PvotBottomSheet(
+        visible = visible,
+        onDismissRequest = onDismiss,
+        title = stringResource(R.string.home_schedule),
+    ) {
+        BackupSchedule.entries.forEach { schedule ->
+            PvotSheetItem(
+                title =
+                    stringResource(
+                        when (schedule) {
+                            BackupSchedule.DAILY_WHILE_CHARGING -> R.string.home_schedule_daily
+                            BackupSchedule.MANUAL -> R.string.home_schedule_manual
+                        }
+                    ),
+                subtitle =
+                    stringResource(
+                        when (schedule) {
+                            BackupSchedule.DAILY_WHILE_CHARGING ->
+                                R.string.home_schedule_daily_summary
+                            BackupSchedule.MANUAL -> R.string.home_schedule_manual_summary
+                        }
+                    ),
+                icon =
+                    if (schedule == current) {
+                        { Icon(painterResource(R.drawable.ic_t_check), contentDescription = null) }
+                    } else {
+                        null
+                    },
+                onClick = { onChoose(schedule) },
+            )
+        }
     }
 }

@@ -38,6 +38,8 @@
     <string name="home_value_none">None</string>
     <string name="home_value_not_yet">Not yet</string>
     <string name="home_value_coming_soon">Coming soon</string>
+    <string name="home_schedule_daily_summary">Once a day while the phone charges. Backups to a cloud account wait for Wi-Fi.</string>
+    <string name="home_schedule_manual_summary">Only when you tap Back up now.</string>
     <plurals name="home_items">
         <item quantity="one">%d item</item>
         <item quantity="other">%d items</item>

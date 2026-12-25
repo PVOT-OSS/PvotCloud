@@ -5,17 +5,21 @@ package org.prauga.cloud.backup
 
 import android.content.Context
 import androidx.work.Constraints
+import androidx.work.ExistingPeriodicWorkPolicy
 import androidx.work.ExistingWorkPolicy
 import androidx.work.NetworkType
 import androidx.work.OneTimeWorkRequestBuilder
 import androidx.work.OutOfQuotaPolicy
+import androidx.work.PeriodicWorkRequestBuilder
 import androidx.work.WorkInfo
 import androidx.work.WorkManager
 import dagger.hilt.android.qualifiers.ApplicationContext
+import java.util.concurrent.TimeUnit
 import javax.inject.Inject
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 import org.prauga.cloud.core.data.BackupScheduler
+import org.prauga.cloud.core.model.BackupSchedule
 import org.prauga.cloud.core.model.RunProgress
 
 class WorkManagerBackupScheduler @Inject constructor(@ApplicationContext context: Context) :
@@ -49,7 +53,37 @@ class WorkManagerBackupScheduler @Inject constructor(@ApplicationContext context
         workManager.enqueueUniqueWork(WORK_NAME, ExistingWorkPolicy.KEEP, request)
     }
 
+    override fun schedule(schedule: BackupSchedule, needsNetwork: Boolean) {
+        when (schedule) {
+            BackupSchedule.MANUAL -> cancelSchedule()
+            BackupSchedule.DAILY_WHILE_CHARGING -> {
+                val constraints =
+                    Constraints.Builder()
+                        .setRequiresCharging(true)
+                        .setRequiresBatteryNotLow(true)
+                        .setRequiredNetworkType(
+                            if (needsNetwork) NetworkType.UNMETERED else NetworkType.NOT_REQUIRED
+                        )
+                        .build()
+                val request =
+                    PeriodicWorkRequestBuilder<BackupWorker>(1, TimeUnit.DAYS)
+                        .setConstraints(constraints)
+                        .build()
+                workManager.enqueueUniquePeriodicWork(
+                    DAILY_WORK_NAME,
+                    ExistingPeriodicWorkPolicy.UPDATE,
+                    request,
+                )
+            }
+        }
+    }
+
+    override fun cancelSchedule() {
+        workManager.cancelUniqueWork(DAILY_WORK_NAME)
+    }
+
     private companion object {
         const val WORK_NAME = "backup_now"
+        const val DAILY_WORK_NAME = "backup_daily"
     }
 }

@@ -18,6 +18,7 @@ import kotlinx.coroutines.flow.map
 import org.prauga.cloud.core.model.AppRecord
 import org.prauga.cloud.core.model.BackupCategory
 import org.prauga.cloud.core.model.BackupOutcome
+import org.prauga.cloud.core.model.BackupSchedule
 import org.prauga.cloud.core.model.BackupSettings
 import org.prauga.cloud.core.model.CategoryCount
 import org.prauga.cloud.core.model.IncludedApp
@@ -49,6 +50,9 @@ class BackupSettingsDataSource @Inject constructor(private val dataStore: DataSt
                     preferences[INCLUDED_APPS].orEmpty().mapNotNull(::includedApp).toSet(),
                 appRecords = appRecords(preferences),
                 lastVerified = preferences.readLastVerified(),
+                schedule =
+                    BackupSchedule.entries.firstOrNull { it.name == preferences[SCHEDULE] }
+                        ?: BackupSchedule.DAILY_WHILE_CHARGING,
             )
         }
 
@@ -60,6 +64,10 @@ class BackupSettingsDataSource @Inject constructor(private val dataStore: DataSt
         dataStore.edit {
             it[CATEGORIES] = categories.mapTo(mutableSetOf()) { category -> category.name }
         }
+    }
+
+    suspend fun setSchedule(schedule: BackupSchedule) {
+        dataStore.edit { it[SCHEDULE] = schedule.name }
     }
 
     suspend fun setPhraseConfirmed(confirmed: Boolean) {
@@ -152,17 +160,18 @@ class BackupSettingsDataSource @Inject constructor(private val dataStore: DataSt
             }
             .associateBy { it.packageName }
 
-    private fun lastBackup(preferences: Preferences): LastBackup? {
-        val at = preferences[LAST_BACKUP_AT]
-        val outcome =
-            BackupOutcome.entries.firstOrNull { it.name == preferences[LAST_BACKUP_OUTCOME] }
-        return if (at != null && outcome != null) LastBackup(Instant.ofEpochMilli(at), outcome)
-        else null
-    }
-
     private companion object {
+        fun lastBackup(preferences: Preferences): LastBackup? {
+            val at = preferences[LAST_BACKUP_AT]
+            val outcome =
+                BackupOutcome.entries.firstOrNull { it.name == preferences[LAST_BACKUP_OUTCOME] }
+            return if (at != null && outcome != null) LastBackup(Instant.ofEpochMilli(at), outcome)
+            else null
+        }
+
         val CATEGORIES = stringSetPreferencesKey("categories")
         val PHRASE_CONFIRMED = booleanPreferencesKey("phrase_confirmed")
+        val SCHEDULE = stringPreferencesKey("schedule")
         val LAST_BACKUP_AT = longPreferencesKey("last_backup_at")
         val LAST_BACKUP_OUTCOME = stringPreferencesKey("last_backup_outcome")
         val INCLUDED_APPS = stringSetPreferencesKey("included_apps")

@@ -5,7 +5,10 @@ package org.prauga.cloud.core.data
 
 import kotlinx.coroutines.flow.Flow
 import org.prauga.cloud.core.model.BackupOverview
+import org.prauga.cloud.core.model.BackupSchedule
 
 interface BackupStatusRepository {
     val overview: Flow<BackupOverview>
+
+    suspend fun setSchedule(schedule: BackupSchedule)
 }

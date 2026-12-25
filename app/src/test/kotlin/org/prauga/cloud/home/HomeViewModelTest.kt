@@ -6,6 +6,7 @@ package org.prauga.cloud.home
 import app.cash.turbine.ReceiveTurbine
 import app.cash.turbine.test
 import assertk.assertThat
+import assertk.assertions.containsExactly
 import assertk.assertions.isEqualTo
 import assertk.assertions.isInstanceOf
 import com.prauga.pvot.coreui.UiState
@@ -16,6 +17,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
+import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
@@ -27,6 +29,7 @@ import org.prauga.cloud.core.data.BackupStatusRepository
 import org.prauga.cloud.core.data.BackupVerification
 import org.prauga.cloud.core.data.CloudAccountRepository
 import org.prauga.cloud.core.model.BackupOverview
+import org.prauga.cloud.core.model.BackupSchedule
 import org.prauga.cloud.core.model.CloudAccount
 import org.prauga.cloud.core.model.CloudProvider
 import org.prauga.cloud.core.model.CloudResult
@@ -81,6 +84,17 @@ class HomeViewModelTest {
         testSubject.onEvent(HomeEvent.BackUpNow)
 
         assertThat(scheduler.requests).isEqualTo(1)
+    }
+
+    @Test
+    fun choosingAScheduleSavesIt() = runTest {
+        val repository = Repository(flowOf(BackupOverview.notSetUp()))
+        val testSubject = HomeViewModel(repository, Scheduler(), Accounts(), Verifier())
+
+        testSubject.onEvent(HomeEvent.SetSchedule(BackupSchedule.MANUAL))
+        advanceUntilIdle()
+
+        assertThat(repository.schedules).containsExactly(BackupSchedule.MANUAL)
     }
 
     @Test
@@ -157,7 +171,13 @@ class HomeViewModelTest {
         return item
     }
 
-    private class Repository(override val overview: Flow<BackupOverview>) : BackupStatusRepository
+    private class Repository(override val overview: Flow<BackupOverview>) : BackupStatusRepository {
+        val schedules = mutableListOf<BackupSchedule>()
+
+        override suspend fun setSchedule(schedule: BackupSchedule) {
+            schedules += schedule
+        }
+    }
 
     private class Accounts(private val outcome: RefreshOutcome = RefreshOutcome.UPDATED) :
         CloudAccountRepository {
@@ -206,6 +226,10 @@ class HomeViewModelTest {
         override fun backUpNow(needsNetwork: Boolean) {
             requests++
         }
+
+        override fun schedule(schedule: BackupSchedule, needsNetwork: Boolean) = Unit
+
+        override fun cancelSchedule() = Unit
     }
 
     private companion object {

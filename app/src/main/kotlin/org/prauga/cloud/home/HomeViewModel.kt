@@ -77,6 +77,8 @@ constructor(
                 )
             HomeEvent.RefreshAccounts -> refreshAccounts()
             HomeEvent.Verify -> verify()
+            is HomeEvent.SetSchedule ->
+                viewModelScope.launch { repository.setSchedule(event.schedule) }
         }
     }
 

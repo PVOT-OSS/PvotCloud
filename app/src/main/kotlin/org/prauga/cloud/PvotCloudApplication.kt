@@ -11,6 +11,7 @@ import javax.inject.Inject
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import org.prauga.cloud.backup.BackupScheduleSync
 import org.prauga.cloud.systemaccount.SystemAccountMirror
 
 @HiltAndroidApp
@@ -20,11 +21,14 @@ class PvotCloudApplication : Application(), Configuration.Provider {
 
     @Inject lateinit var systemAccounts: SystemAccountMirror
 
+    @Inject lateinit var backupSchedule: BackupScheduleSync
+
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
 
     override fun onCreate() {
         super.onCreate()
         systemAccounts.start(scope)
+        backupSchedule.start(scope)
     }
 
     override val workManagerConfiguration: Configuration

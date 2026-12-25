@@ -35,7 +35,12 @@ constructor(
     private var lastUpdate = 0L
 
     override suspend fun doWork(): Result {
-        setForeground(foregroundInfo(null))
+        try {
+            setForeground(foregroundInfo(null))
+        } catch (_: IllegalStateException) {
+            // A scheduled run in the background may not start a foreground service on Android 12+;
+            // it then runs as ordinary background work instead.
+        }
         val result = runner.run { progress ->
             if (isStopped) throw CancellationException("backup stopped")
             val now = System.currentTimeMillis()

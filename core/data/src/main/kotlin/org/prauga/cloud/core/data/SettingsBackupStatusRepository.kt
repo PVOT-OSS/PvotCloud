@@ -10,11 +10,13 @@ import org.prauga.cloud.core.datastore.BackupSettingsDataSource
 import org.prauga.cloud.core.model.BackupCategory
 import org.prauga.cloud.core.model.BackupLocation
 import org.prauga.cloud.core.model.BackupOverview
+import org.prauga.cloud.core.model.BackupSchedule
 import org.prauga.cloud.core.model.CategoryStatus
 import org.prauga.cloud.core.model.SavedLocation
 
-class SettingsBackupStatusRepository @Inject constructor(dataSource: BackupSettingsDataSource) :
-    BackupStatusRepository {
+class SettingsBackupStatusRepository
+@Inject
+constructor(private val dataSource: BackupSettingsDataSource) : BackupStatusRepository {
 
     override val overview: Flow<BackupOverview> =
         dataSource.settings.map { settings ->
@@ -38,6 +40,9 @@ class SettingsBackupStatusRepository @Inject constructor(dataSource: BackupSetti
                     lastBackup = settings.lastBackup,
                     lastVerified = settings.lastVerified,
                     connectedApps = settings.includedApps.size,
+                    schedule = settings.schedule,
                 )
         }
+
+    override suspend fun setSchedule(schedule: BackupSchedule) = dataSource.setSchedule(schedule)
 }

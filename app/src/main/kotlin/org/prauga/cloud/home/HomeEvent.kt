@@ -3,6 +3,8 @@
 
 package org.prauga.cloud.home
 
+import org.prauga.cloud.core.model.BackupSchedule
+
 sealed interface HomeEvent {
     data object Retry : HomeEvent
 
@@ -11,4 +13,6 @@ sealed interface HomeEvent {
     data object RefreshAccounts : HomeEvent
 
     data object Verify : HomeEvent
+
+    data class SetSchedule(val schedule: BackupSchedule) : HomeEvent
 }

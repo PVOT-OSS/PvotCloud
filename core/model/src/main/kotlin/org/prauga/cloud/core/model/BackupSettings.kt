@@ -14,4 +14,5 @@ data class BackupSettings(
     val includedApps: Set<IncludedApp> = emptySet(),
     val appRecords: Map<String, AppRecord> = emptyMap(),
     val lastVerified: Instant? = null,
+    val schedule: BackupSchedule = BackupSchedule.DAILY_WHILE_CHARGING,
 )
