@@ -21,6 +21,8 @@ hold. If you sign in to a cloud account of yours, the app talks only to that acc
   phone's secure hardware (Android Keystore) and is never written anywhere in plain text.
 - In the folder you chose: an encrypted backup in the open restic format. Without your recovery
   phrase nobody, including us, can read it.
+  Once a week the app keeps the last 3 backups and one a day for a week, a week for a month and a
+  month for a year, and deletes the rest, unless another phone also uses the same backup.
 
 ## Cloud accounts
 
@@ -73,8 +75,8 @@ Your cloud provider's own privacy policy covers what it does with your account.
 - **Foreground service** (`FOREGROUND_SERVICE`, `FOREGROUND_SERVICE_DATA_SYNC`): to keep a backup
   running when you leave the app.
 
-The folder you choose is shared with the app through Android's folder picker; the app cannot see
-other folders.
+The backup location and any folders you add to the backup are shared with the app through
+Android's folder picker; the app cannot see other folders, and it only reads the folders you add.
 
 ## Other apps' data
 
