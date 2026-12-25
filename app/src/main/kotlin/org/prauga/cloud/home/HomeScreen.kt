@@ -3,10 +3,7 @@
 
 package org.prauga.cloud.home
 
-import android.Manifest
 import android.os.Build
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -44,6 +41,8 @@ import org.prauga.cloud.core.model.BackupOverview
 import org.prauga.cloud.core.model.BackupSchedule
 import org.prauga.cloud.core.model.VerifyOutcome
 import org.prauga.cloud.onboarding.OnboardingFlow
+import org.prauga.cloud.permissions.mediaPermissions
+import org.prauga.cloud.permissions.rememberPermissionRequest
 
 @Composable
 fun HomeScreen(
@@ -55,10 +54,7 @@ fun HomeScreen(
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     var settingUp by rememberSaveable { mutableStateOf(false) }
-    val askThenBackUp =
-        rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) {
-            viewModel.onEvent(HomeEvent.BackUpNow)
-        }
+    val askThenBackUp = rememberPermissionRequest { viewModel.onEvent(HomeEvent.BackUpNow) }
     LifecycleResumeEffect(viewModel) {
         viewModel.onEvent(HomeEvent.RefreshAccounts)
         onPauseOrDispose {}
@@ -67,7 +63,7 @@ fun HomeScreen(
         state = state,
         onRetry = { viewModel.onEvent(HomeEvent.Retry) },
         onSetUp = { settingUp = true },
-        onBackUpNow = { askThenBackUp.launch(backupPermissions()) },
+        onBackUpNow = { askThenBackUp(mediaPermissions()) },
         onVerify = { viewModel.onEvent(HomeEvent.Verify) },
         onOpenApps = onOpenApps,
         onAddAccount = onAddAccount,
@@ -302,28 +298,3 @@ private fun Header(modifier: Modifier = Modifier) {
         )
     }
 }
-
-private fun backupPermissions(): Array<String> =
-    when {
-        Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE ->
-            arrayOf(
-                Manifest.permission.READ_MEDIA_IMAGES,
-                Manifest.permission.READ_MEDIA_VIDEO,
-                Manifest.permission.READ_MEDIA_VISUAL_USER_SELECTED,
-                Manifest.permission.ACCESS_MEDIA_LOCATION,
-                Manifest.permission.POST_NOTIFICATIONS,
-            )
-        Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU ->
-            arrayOf(
-                Manifest.permission.READ_MEDIA_IMAGES,
-                Manifest.permission.READ_MEDIA_VIDEO,
-                Manifest.permission.ACCESS_MEDIA_LOCATION,
-                Manifest.permission.POST_NOTIFICATIONS,
-            )
-        Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q ->
-            arrayOf(
-                Manifest.permission.READ_EXTERNAL_STORAGE,
-                Manifest.permission.ACCESS_MEDIA_LOCATION,
-            )
-        else -> arrayOf(Manifest.permission.READ_EXTERNAL_STORAGE)
-    }

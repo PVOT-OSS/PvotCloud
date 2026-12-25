@@ -8,8 +8,6 @@ import android.content.Context
 import android.text.format.Formatter
 import android.widget.Toast
 import androidx.activity.compose.BackHandler
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.contract.ActivityResultContracts
 import androidx.annotation.DrawableRes
 import androidx.browser.customtabs.CustomTabsIntent
 import androidx.compose.foundation.layout.Arrangement
@@ -52,6 +50,8 @@ import com.prauga.pvot.designsystem.theme.PvotSpacing
 import org.prauga.cloud.R
 import org.prauga.cloud.core.model.CloudAccount
 import org.prauga.cloud.core.model.StorageEntry
+import org.prauga.cloud.permissions.mediaPermissions
+import org.prauga.cloud.permissions.rememberPermissionRequest
 
 @Composable
 fun AccountScreen(
@@ -68,10 +68,9 @@ fun AccountScreen(
     val context = LocalContext.current
     var confirming by rememberSaveable { mutableStateOf(false) }
     var notRevoked by rememberSaveable { mutableStateOf(false) }
-    val askThenSyncPhotos =
-        rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) {
-            viewModel.onEvent(AccountEvent.SetPhotos(true))
-        }
+    val askThenSyncPhotos = rememberPermissionRequest {
+        viewModel.onEvent(AccountEvent.SetPhotos(true))
+    }
     LifecycleResumeEffect(viewModel) {
         viewModel.onEvent(AccountEvent.Refresh)
         onPauseOrDispose {}
@@ -92,7 +91,7 @@ fun AccountScreen(
         onOpenWeb = { url -> openInTab(context, url) },
         onSignOut = { confirming = true },
         onPhotos = { enabled ->
-            if (enabled) askThenSyncPhotos.launch(photoPermissions())
+            if (enabled) askThenSyncPhotos(mediaPermissions())
             else viewModel.onEvent(AccountEvent.SetPhotos(false))
         },
         modifier = modifier,
