@@ -60,6 +60,7 @@ constructor(
     private val appBackup: AppBackup,
     private val backends: BackupBackends,
     private val cloudAccounts: CloudAccountsDataSource,
+    private val maintenance: BackupMaintenance,
     @IoDispatcher private val ioDispatcher: CoroutineDispatcher,
 ) {
 
@@ -149,6 +150,7 @@ constructor(
                 )
         val finished = Instant.now()
         settings.recordSuccess(finished, counts)
+        maintenance.afterBackup(repository, Build.MODEL, finished)
         recordApps(appResults, finished)
         File(context.cacheDir, APP_EXPORT_DIR).deleteRecursively()
         return RunResult.Success(result.files, result.bytes)
