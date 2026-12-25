@@ -268,4 +268,13 @@
     <string name="apps_restore_not_set_up">Set up backups first.</string>
     <string name="apps_restore_failed">%1$s could not be restored. %2$s</string>
     <string name="apps_ok">OK</string>
+    <string name="permissions_title">Before Android asks</string>
+    <string name="permissions_intro">Pvot Cloud reads only what you chose to back up, and encrypts it on this phone before it leaves.</string>
+    <string name="permissions_photos">Photos and videos: to copy them into your backup.</string>
+    <string name="permissions_location">Photo locations: to keep where each photo was taken, so a restored photo is the same as the original.</string>
+    <string name="permissions_contacts">Contacts: to save them as a contacts file in your backup.</string>
+    <string name="permissions_calendars">Calendars: to save your events in your backup.</string>
+    <string name="permissions_notifications">Notifications: to show how a backup is going and tell you when it\'s done.</string>
+    <string name="permissions_continue">Continue</string>
+    <string name="permissions_not_now">Not now</string>
 </resources>

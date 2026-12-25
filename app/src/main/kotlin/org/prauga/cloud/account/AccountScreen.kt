@@ -50,6 +50,7 @@ import com.prauga.pvot.designsystem.theme.PvotSpacing
 import org.prauga.cloud.R
 import org.prauga.cloud.core.model.CloudAccount
 import org.prauga.cloud.core.model.StorageEntry
+import org.prauga.cloud.permissions.PermissionRationale
 import org.prauga.cloud.permissions.mediaPermissions
 import org.prauga.cloud.permissions.rememberPermissionRequest
 
@@ -91,11 +92,12 @@ fun AccountScreen(
         onOpenWeb = { url -> openInTab(context, url) },
         onSignOut = { confirming = true },
         onPhotos = { enabled ->
-            if (enabled) askThenSyncPhotos(mediaPermissions())
+            if (enabled) askThenSyncPhotos.ask(mediaPermissions())
             else viewModel.onEvent(AccountEvent.SetPhotos(false))
         },
         modifier = modifier,
     )
+    PermissionRationale(askThenSyncPhotos)
     SignOutDialogs(
         confirming = confirming,
         notRevoked = notRevoked,

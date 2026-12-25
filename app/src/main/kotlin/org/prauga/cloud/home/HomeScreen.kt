@@ -40,6 +40,7 @@ import org.prauga.cloud.R
 import org.prauga.cloud.core.model.BackupOverview
 import org.prauga.cloud.core.model.VerifyOutcome
 import org.prauga.cloud.onboarding.OnboardingFlow
+import org.prauga.cloud.permissions.PermissionRationale
 import org.prauga.cloud.permissions.backupPermissions
 import org.prauga.cloud.permissions.rememberPermissionRequest
 
@@ -71,7 +72,7 @@ fun HomeScreen(
                 (state as? UiState.Success)?.data?.overview?.categories.orEmpty().map {
                     it.category
                 }
-            askThenBackUp(backupPermissions(chosen))
+            askThenBackUp.ask(backupPermissions(chosen))
         },
         actions =
             HomeActions(
@@ -97,6 +98,7 @@ fun HomeScreen(
             moving = false
         },
     )
+    PermissionRationale(askThenBackUp)
     PhraseSheet(
         phrase = revealed?.joinToString(" "),
         onDismiss = { viewModel.onEvent(HomeEvent.HidePhrase) },
