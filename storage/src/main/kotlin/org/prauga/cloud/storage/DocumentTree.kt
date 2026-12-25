@@ -3,6 +3,8 @@
 
 package org.prauga.cloud.storage
 
+import java.io.InputStream
+
 interface DocumentTree {
     val rootId: String
 
@@ -13,6 +15,8 @@ interface DocumentTree {
     fun createFile(parentId: String, name: String): String
 
     fun write(documentId: String, data: ByteArray)
+
+    fun writeFrom(documentId: String, input: InputStream) = write(documentId, input.readBytes())
 
     fun read(documentId: String): ByteArray
 

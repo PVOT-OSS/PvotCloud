@@ -9,6 +9,7 @@ import android.provider.DocumentsContract
 import android.provider.DocumentsContract.Document
 import java.io.FileNotFoundException
 import java.io.IOException
+import java.io.InputStream
 
 class SafDocumentTree(
     private val resolver: ContentResolver,
@@ -52,6 +53,13 @@ class SafDocumentTree(
             resolver.openOutputStream(document(documentId), "wt")
                 ?: throw IOException("cannot write $documentId")
         stream.use { it.write(data) }
+    }
+
+    override fun writeFrom(documentId: String, input: InputStream) {
+        val stream =
+            resolver.openOutputStream(document(documentId), "wt")
+                ?: throw IOException("cannot write $documentId")
+        stream.use { input.copyTo(it) }
     }
 
     override fun read(documentId: String): ByteArray {
