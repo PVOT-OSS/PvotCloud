@@ -3,11 +3,12 @@
 
 package org.prauga.cloud.core.model
 
-enum class BackupCategory {
-    PHOTOS,
-    CONTACTS,
-    CALENDARS,
-    MESSAGES,
-    APPS,
-    FOLDERS,
+/** [available] is false for a category the app shows but can't back up yet. */
+enum class BackupCategory(val available: Boolean) {
+    PHOTOS(available = true),
+    CONTACTS(available = false),
+    CALENDARS(available = false),
+    MESSAGES(available = false),
+    APPS(available = true),
+    FOLDERS(available = false),
 }

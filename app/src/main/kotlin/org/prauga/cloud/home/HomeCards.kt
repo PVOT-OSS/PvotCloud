@@ -209,6 +209,7 @@ internal fun tileFor(status: CategoryStatus): CategoryTile {
     val items = status.items
     val value =
         when {
+            !status.category.available -> stringResource(R.string.home_value_coming_soon)
             items != null -> pluralStringResource(R.plurals.home_items, items, items)
             bytes != null -> Formatter.formatShortFileSize(LocalContext.current, bytes)
             else -> stringResource(R.string.home_value_not_yet)

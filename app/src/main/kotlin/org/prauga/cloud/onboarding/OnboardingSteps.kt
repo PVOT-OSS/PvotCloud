@@ -116,15 +116,17 @@ internal fun CategoriesSheet(
         modifier = modifier,
     ) {
         Column(Modifier.fillMaxWidth()) {
-            BackupCategory.entries.forEach { category ->
-                val (title, res) = categoryText(category)
-                PvotSwitchRow(
-                    title = stringResource(title),
-                    checked = category in state.categories,
-                    onCheckedChange = { onEvent(OnboardingEvent.SetCategory(category, it)) },
-                    icon = { Icon(painterResource(res), contentDescription = null) },
-                )
-            }
+            BackupCategory.entries
+                .filter { it.available }
+                .forEach { category ->
+                    val (title, res) = categoryText(category)
+                    PvotSwitchRow(
+                        title = stringResource(title),
+                        checked = category in state.categories,
+                        onCheckedChange = { onEvent(OnboardingEvent.SetCategory(category, it)) },
+                        icon = { Icon(painterResource(res), contentDescription = null) },
+                    )
+                }
         }
     }
 }
