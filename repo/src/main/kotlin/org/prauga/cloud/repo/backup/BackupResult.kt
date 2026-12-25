@@ -15,4 +15,5 @@ data class BackupResult(
     val newPacks: Int,
     val recoveredPacks: Int,
     val damagedPacks: List<Id>,
+    val reusedFiles: Int = 0,
 )

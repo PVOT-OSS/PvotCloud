@@ -55,6 +55,7 @@ object FolderSource {
         SourceFile {
         override val name: String = entry.name
         override val modTime: OffsetDateTime = time(entry.lastModified)
+        override val size: Long? = entry.size.takeIf { entry.lastModified > 0 }
 
         override fun open(): InputStream = tree.openInput(entry.id)
     }

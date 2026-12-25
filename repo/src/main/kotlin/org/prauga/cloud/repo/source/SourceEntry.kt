@@ -12,6 +12,13 @@ sealed interface SourceEntry {
 }
 
 interface SourceFile : SourceEntry {
+    /**
+     * The file's size if the source knows it without reading the file, or null. A backup with a
+     * parent reuses the parent's copy of a file only when its size and time both match.
+     */
+    val size: Long?
+        get() = null
+
     fun open(): InputStream
 }
 

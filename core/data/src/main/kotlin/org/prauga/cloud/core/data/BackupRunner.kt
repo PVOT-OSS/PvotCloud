@@ -38,6 +38,7 @@ import org.prauga.cloud.repo.StorageFullException
 import org.prauga.cloud.repo.ZstdCompressor
 import org.prauga.cloud.repo.backup.Backup
 import org.prauga.cloud.repo.index.MasterIndex
+import org.prauga.cloud.repo.snapshot.Snapshots
 import org.prauga.cloud.repo.source.SourceDirectory
 import org.prauga.cloud.repo.source.SourceEntry
 import org.prauga.cloud.sdk.ResultCode
@@ -129,6 +130,10 @@ constructor(
         val appResults = exportApps(current, roots, counts)
         val totalFiles = counts.values.sumOf { it.items }
         val totalBytes = counts.values.sumOf { it.bytes }
+        val parent =
+            Snapshots(repository).list().lastOrNull {
+                it.snapshot.hostname == Build.MODEL && TAG in it.snapshot.tags
+            }
         val result =
             Backup(repository, MasterIndex.load(repository))
                 .run(
@@ -136,6 +141,7 @@ constructor(
                     hostname = Build.MODEL,
                     paths = listOf("/"),
                     tags = listOf(TAG),
+                    parent = parent?.id,
                     programVersion = TAG,
                     progress = {
                         onProgress(RunProgress(it.files, totalFiles, it.bytes, totalBytes))

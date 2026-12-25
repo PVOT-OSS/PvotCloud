@@ -31,6 +31,7 @@ class Backup(
         var files = 0
         var directories = 0
         var bytes = 0L
+        var reused = 0
     }
 
     fun run(
@@ -47,7 +48,8 @@ class Backup(
         val store = BlobStore(repository, index, packSize, checkpointPacks)
         val chunker = Chunker(repository.chunkerPolynomial)
         val counters = Counters(progress)
-        val tree = saveDirectory(root, store, chunker, counters)
+        val parentTree = parent?.let { Snapshots(repository).load(it).tree }
+        val tree = saveDirectory(root, parentTree, store, chunker, counters)
         store.flush()
         if (index.hasPending) index.save(repository)
         val snapshot =
@@ -69,6 +71,7 @@ class Backup(
             bytes = counters.bytes,
             newBlobs = store.newBlobs,
             newPacks = store.newPacks,
+            reusedFiles = counters.reused,
             recoveredPacks = orphans.recovered.size,
             damagedPacks = orphans.damaged,
         )
@@ -76,14 +79,18 @@ class Backup(
 
     private fun saveDirectory(
         directory: SourceDirectory,
+        parentTree: Id?,
         store: BlobStore,
         chunker: Chunker,
         counters: Counters,
     ): Id {
+        val previous = parentTree?.let(::previousNodes).orEmpty()
         val nodes =
             directory.children().map { entry ->
                 when (entry) {
-                    is SourceFile -> saveFile(entry, store, chunker, counters)
+                    is SourceFile ->
+                        unchanged(entry, previous[entry.name], counters)
+                            ?: saveFile(entry, store, chunker, counters)
                     is SourceDirectory -> {
                         counters.directories++
                         Node(
@@ -91,7 +98,14 @@ class Backup(
                             type = NodeType.DIR,
                             modTime = entry.modTime,
                             mode = Node.MODE_DIR or DIRECTORY_PERMISSIONS,
-                            subtree = saveDirectory(entry, store, chunker, counters),
+                            subtree =
+                                saveDirectory(
+                                    entry,
+                                    previous[entry.name]?.subtree,
+                                    store,
+                                    chunker,
+                                    counters,
+                                ),
                         )
                     }
                     is SourceSymlink ->
@@ -105,6 +119,33 @@ class Backup(
                 }
             }
         return store.save(BlobType.TREE, Tree(nodes).encode())
+    }
+
+    private fun previousNodes(tree: Id): Map<String, Node> {
+        val location = index.lookup(BlobType.TREE, tree) ?: return emptyMap()
+        return Tree.decode(repository.readBlob(location.packId, location.blob)).nodes.associateBy {
+            it.name
+        }
+    }
+
+    // A file the parent already holds, with the same size and time, is kept without reading it
+    // again, as long as all of its data is still in the repository.
+    private fun unchanged(file: SourceFile, previous: Node?, counters: Counters): Node? {
+        val size = file.size
+        val content = previous?.content
+        val same =
+            size != null &&
+                content != null &&
+                previous.type == NodeType.FILE &&
+                previous.size == size &&
+                previous.modTime.toInstant() == file.modTime.toInstant() &&
+                content.all { index.contains(BlobType.DATA, it) }
+        if (!same || size == null || previous == null) return null
+        counters.files++
+        counters.reused++
+        counters.bytes += size
+        counters.onProgress(BackupProgress(counters.files, counters.bytes))
+        return previous.copy(name = file.name)
     }
 
     private fun saveFile(

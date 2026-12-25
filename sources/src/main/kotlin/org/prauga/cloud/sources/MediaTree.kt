@@ -64,6 +64,7 @@ object MediaTree {
         private val opener: (MediaItem) -> InputStream,
     ) : SourceFile {
         override val modTime: OffsetDateTime = item.modified.atOffset(ZoneOffset.UTC)
+        override val size: Long = item.size
 
         override fun open(): InputStream = opener(item)
     }

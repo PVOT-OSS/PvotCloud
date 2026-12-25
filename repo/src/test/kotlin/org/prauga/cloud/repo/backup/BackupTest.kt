@@ -3,7 +3,10 @@
 
 package org.prauga.cloud.repo.backup
 
+import java.io.ByteArrayInputStream
 import java.io.ByteArrayOutputStream
+import java.io.InputStream
+import java.time.OffsetDateTime
 import kotlin.random.Random
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
@@ -20,6 +23,7 @@ import org.prauga.cloud.repo.snapshot.Snapshots
 import org.prauga.cloud.repo.source.MemoryDirectory
 import org.prauga.cloud.repo.source.MemoryFile
 import org.prauga.cloud.repo.source.MemorySymlink
+import org.prauga.cloud.repo.source.SourceFile
 import org.prauga.cloud.repo.tree.NodeType
 import org.prauga.cloud.repo.tree.Tree
 
@@ -119,6 +123,53 @@ class BackupTest {
 
         assertTrue(second.newBlobs < first.newBlobs)
         assertEquals(3, second.newBlobs)
+    }
+
+    private class CountingFile(
+        override val name: String,
+        private val data: ByteArray,
+        override val modTime: OffsetDateTime,
+    ) : SourceFile {
+        var opens = 0
+        override val size: Long = data.size.toLong()
+
+        override fun open(): InputStream {
+            opens++
+            return ByteArrayInputStream(data)
+        }
+    }
+
+    @Test
+    fun aParentLetsUnchangedFilesSkipReading() {
+        val time = OffsetDateTime.parse("2026-12-25T10:00:00Z")
+        val kept = CountingFile("kept.jpg", photo, time)
+        val first = backup(MemoryDirectory("root", listOf(kept)))
+        val reopened = Repository.open(backend, ZstdCompressor(), PASSWORD)
+
+        val touched = CountingFile("kept.jpg", photo, time.plusSeconds(1))
+        val again = CountingFile("kept.jpg", photo, time)
+        val second =
+            Backup(reopened, MasterIndex.load(reopened))
+                .run(
+                    MemoryDirectory("root", listOf(again)),
+                    "phone",
+                    listOf("/"),
+                    parent = first.snapshotId,
+                )
+        val third =
+            Backup(reopened, MasterIndex.load(reopened))
+                .run(
+                    MemoryDirectory("root", listOf(touched)),
+                    "phone",
+                    listOf("/"),
+                    parent = first.snapshotId,
+                )
+
+        assertEquals(0, again.opens)
+        assertEquals(1, second.reusedFiles)
+        assertEquals(first.tree, second.tree)
+        assertEquals(1, touched.opens)
+        assertEquals(0, third.reusedFiles)
     }
 
     @Test
