@@ -17,7 +17,12 @@ class FolderSourceTest {
     ) : DocumentTree {
         override fun children(directoryId: String) =
             dirs[directoryId].orEmpty().map {
-                DocumentEntry(id = it, name = it.substringAfterLast('/'), isDirectory = it in dirs)
+                DocumentEntry(
+                    id = it,
+                    name = it.substringAfterLast('/'),
+                    isDirectory = it in dirs,
+                    size = 10,
+                )
             }
 
         override fun createDirectory(parentId: String, name: String) = error("read only")
@@ -66,5 +71,23 @@ class FolderSourceTest {
         val folder = FolderSource.tree(listOf("Documents" to documents)).children().single()
 
         assertEquals(listOf("Backups", "Work", "a.txt"), (folder as SourceDirectory).names())
+    }
+
+    @Test
+    fun theTallyCountsTheFilesTheBackupLists() {
+        val tally = FolderTally()
+        val folder =
+            FolderSource.tree(
+                    listOf("Documents" to documents),
+                    skip = setOf("Documents/Backups"),
+                    tally,
+                )
+                .children()
+                .single() as SourceDirectory
+
+        folder.children().filterIsInstance<SourceDirectory>().forEach { it.children() }
+
+        assertEquals(2, tally.files)
+        assertEquals(20L, tally.bytes)
     }
 }

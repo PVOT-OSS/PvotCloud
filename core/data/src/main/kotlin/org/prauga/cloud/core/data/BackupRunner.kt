@@ -49,6 +49,7 @@ import org.prauga.cloud.sources.MediaStoreSource
 import org.prauga.cloud.sources.calendars.CalendarsSource
 import org.prauga.cloud.sources.contacts.ContactsSource
 import org.prauga.cloud.sources.folders.FolderSource
+import org.prauga.cloud.sources.folders.FolderTally
 import org.prauga.cloud.storage.SafDocumentTree
 
 class BackupRunner
@@ -128,7 +129,7 @@ constructor(
             counts[BackupCategory.PHOTOS] = CategoryCount(items.size, items.sumOf { it.size })
         }
         addPersonalData(categories, roots, counts)
-        addFolders(current, roots, counts)
+        val folderTally = addFolders(current, roots)
         val appResults = exportApps(current, roots, counts)
         val totalFiles = counts.values.sumOf { it.items }
         val totalBytes = counts.values.sumOf { it.bytes }
@@ -149,6 +150,7 @@ constructor(
                         onProgress(RunProgress(it.files, totalFiles, it.bytes, totalBytes))
                     },
                 )
+        folderTally?.let { counts[BackupCategory.FOLDERS] = CategoryCount(it.files, it.bytes) }
         val finished = Instant.now()
         settings.recordSuccess(finished, counts)
         maintenance.afterBackup(repository, Build.MODEL, finished)
@@ -183,10 +185,10 @@ constructor(
     private suspend fun addFolders(
         current: BackupSettings,
         roots: MutableList<SourceEntry>,
-        counts: MutableMap<BackupCategory, CategoryCount>,
-    ) {
+    ): FolderTally? {
         val chosen = folders.folders.first()
-        if (BackupCategory.FOLDERS !in current.categories || chosen.isEmpty()) return
+        if (BackupCategory.FOLDERS !in current.categories || chosen.isEmpty()) return null
+        val tally = FolderTally()
         val backupFolder =
             (current.location as? SavedLocation.Folder)?.let {
                 SafDocumentTree(context.contentResolver, Uri.parse(it.uri)).rootId
@@ -197,8 +199,9 @@ constructor(
                     it.name to SafDocumentTree(context.contentResolver, Uri.parse(it.uri))
                 },
                 skip = setOfNotNull(backupFolder),
+                tally = tally,
             )
-        counts[BackupCategory.FOLDERS] = CategoryCount(chosen.size, 0)
+        return tally
     }
 
     private fun granted(permission: String) =

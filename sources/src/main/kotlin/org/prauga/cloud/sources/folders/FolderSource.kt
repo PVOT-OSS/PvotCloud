@@ -17,6 +17,7 @@ import org.prauga.cloud.storage.DocumentTree
 /**
  * The folders the user chose, each read through its document tree, under `folders/`. Documents in
  * [skip] are left out, so a chosen folder that holds the backup itself doesn't copy it into itself.
+ * [tally] counts the files as the backup lists them.
  */
 object FolderSource {
     private const val ROOT_NAME = "folders"
@@ -24,6 +25,7 @@ object FolderSource {
     fun tree(
         folders: List<Pair<String, DocumentTree>>,
         skip: Set<String> = emptySet(),
+        tally: FolderTally = FolderTally(),
     ): SourceDirectory {
         val taken = mutableSetOf<String>()
         return GeneratedDirectory(
@@ -31,7 +33,12 @@ object FolderSource {
             folders
                 .filter { (_, tree) -> tree.rootId !in skip }
                 .map { (name, tree) ->
-                    Folder(unique(name, taken), tree, tree.rootId, OffsetDateTime.now(), skip)
+                    Folder(
+                        unique(name, taken),
+                        Walk(tree, skip, tally),
+                        tree.rootId,
+                        OffsetDateTime.now(),
+                    )
                 },
         )
     }
@@ -46,21 +53,23 @@ object FolderSource {
     private fun time(millis: Long): OffsetDateTime =
         Instant.ofEpochMilli(millis).atOffset(ZoneOffset.UTC)
 
+    private class Walk(val tree: DocumentTree, val skip: Set<String>, val tally: FolderTally)
+
     private class Folder(
         override val name: String,
-        private val tree: DocumentTree,
+        private val walk: Walk,
         private val id: String,
         override val modTime: OffsetDateTime,
-        private val skip: Set<String>,
     ) : SourceDirectory {
         override fun children(): List<SourceEntry> =
-            tree.children(id).filter { it.id !in skip }.map { entry -> entry(entry) }
+            walk.tree.children(id).filter { it.id !in walk.skip }.map { entry -> entry(entry) }
 
         private fun entry(entry: DocumentEntry): SourceEntry =
             if (entry.isDirectory) {
-                Folder(entry.name, tree, entry.id, time(entry.lastModified), skip)
+                Folder(entry.name, walk, entry.id, time(entry.lastModified))
             } else {
-                Document(entry, tree)
+                walk.tally.add(entry.size)
+                Document(entry, walk.tree)
             }
     }
 
