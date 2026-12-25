@@ -12,6 +12,7 @@ import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.first
@@ -24,6 +25,7 @@ import org.prauga.cloud.core.data.BackupScheduler
 import org.prauga.cloud.core.data.BackupStatusRepository
 import org.prauga.cloud.core.data.BackupVerification
 import org.prauga.cloud.core.data.CloudAccountRepository
+import org.prauga.cloud.core.keys.RecoveryPhraseStore
 import org.prauga.cloud.core.model.RefreshOutcome
 
 @HiltViewModel
@@ -34,7 +36,13 @@ constructor(
     private val scheduler: BackupScheduler,
     private val accounts: CloudAccountRepository,
     private val verification: BackupVerification,
+    private val phraseStore: RecoveryPhraseStore,
 ) : ViewModel() {
+    private val phrase = MutableStateFlow<List<String>?>(null)
+
+    /** The recovery phrase, only while the user has asked to see it. */
+    val revealedPhrase: StateFlow<List<String>?> = phrase.asStateFlow()
+
     private val verify = MutableStateFlow(VerifyState())
     private val attempt = MutableStateFlow(0)
     private val needsSignIn = MutableStateFlow(emptySet<String>())
@@ -77,6 +85,8 @@ constructor(
                 )
             HomeEvent.RefreshAccounts -> refreshAccounts()
             HomeEvent.Verify -> verify()
+            HomeEvent.RevealPhrase -> viewModelScope.launch { phrase.value = phraseStore.load() }
+            HomeEvent.HidePhrase -> phrase.value = null
             is HomeEvent.SetSchedule ->
                 viewModelScope.launch { repository.setSchedule(event.schedule) }
         }

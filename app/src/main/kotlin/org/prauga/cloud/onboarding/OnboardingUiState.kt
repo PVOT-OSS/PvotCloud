@@ -21,6 +21,8 @@ data class OnboardingUiState(
     val answers: Map<Int, String> = emptyMap(),
     val answersWrong: Boolean = false,
     val categories: Set<BackupCategory> = BackupCategory.entries.toSet(),
+    val moving: Boolean = false,
+    val previous: SavedLocation? = null,
 ) {
     val allAnswered: Boolean
         get() = questions.isNotEmpty() && questions.all { it.position in answers }

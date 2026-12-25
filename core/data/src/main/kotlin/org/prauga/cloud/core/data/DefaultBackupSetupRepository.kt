@@ -62,6 +62,8 @@ constructor(
         return SavedLocation.Cloud(accountId, name).also { dataSource.setLocation(it) }
     }
 
+    override suspend fun useLocation(location: SavedLocation) = dataSource.setLocation(location)
+
     override suspend fun setCategories(categories: Set<BackupCategory>) =
         dataSource.setCategories(categories)
 

@@ -28,6 +28,7 @@ import org.prauga.cloud.core.data.BackupScheduler
 import org.prauga.cloud.core.data.BackupStatusRepository
 import org.prauga.cloud.core.data.BackupVerification
 import org.prauga.cloud.core.data.CloudAccountRepository
+import org.prauga.cloud.core.keys.RecoveryPhraseStore
 import org.prauga.cloud.core.model.BackupOverview
 import org.prauga.cloud.core.model.BackupSchedule
 import org.prauga.cloud.core.model.CloudAccount
@@ -58,7 +59,13 @@ class HomeViewModelTest {
         val scheduler = Scheduler()
         val progress = RunProgress(files = 3, totalFiles = 10, bytes = 300, totalBytes = 1000)
         val testSubject =
-            HomeViewModel(Repository(flowOf(overview)), scheduler, Accounts(), Verifier())
+            HomeViewModel(
+                Repository(flowOf(overview)),
+                scheduler,
+                Accounts(),
+                Verifier(),
+                Phrases(),
+            )
 
         testSubject.state.test {
             assertThat(awaitLoaded()).isEqualTo(UiState.Success(HomeData(overview, running = null)))
@@ -79,6 +86,7 @@ class HomeViewModelTest {
                 scheduler,
                 Accounts(),
                 Verifier(),
+                Phrases(),
             )
 
         testSubject.onEvent(HomeEvent.BackUpNow)
@@ -89,12 +97,31 @@ class HomeViewModelTest {
     @Test
     fun choosingAScheduleSavesIt() = runTest {
         val repository = Repository(flowOf(BackupOverview.notSetUp()))
-        val testSubject = HomeViewModel(repository, Scheduler(), Accounts(), Verifier())
+        val testSubject = HomeViewModel(repository, Scheduler(), Accounts(), Verifier(), Phrases())
 
         testSubject.onEvent(HomeEvent.SetSchedule(BackupSchedule.MANUAL))
         advanceUntilIdle()
 
         assertThat(repository.schedules).containsExactly(BackupSchedule.MANUAL)
+    }
+
+    @Test
+    fun revealingThePhraseShowsItUntilHidden() = runTest {
+        val testSubject =
+            HomeViewModel(
+                Repository(flowOf(BackupOverview.notSetUp())),
+                Scheduler(),
+                Accounts(),
+                Verifier(),
+                Phrases(),
+            )
+
+        testSubject.onEvent(HomeEvent.RevealPhrase)
+        advanceUntilIdle()
+        assertThat(testSubject.revealedPhrase.value).isEqualTo(WORDS)
+
+        testSubject.onEvent(HomeEvent.HidePhrase)
+        assertThat(testSubject.revealedPhrase.value).isEqualTo(null)
     }
 
     @Test
@@ -105,6 +132,7 @@ class HomeViewModelTest {
                 Scheduler(),
                 Accounts(),
                 Verifier(),
+                Phrases(),
             )
 
         testSubject.state.test {
@@ -118,7 +146,13 @@ class HomeViewModelTest {
         val overview = BackupOverview.notSetUp()
         val accounts = Accounts(RefreshOutcome.SIGNED_OUT)
         val testSubject =
-            HomeViewModel(Repository(flowOf(overview)), Scheduler(), accounts, Verifier())
+            HomeViewModel(
+                Repository(flowOf(overview)),
+                Scheduler(),
+                accounts,
+                Verifier(),
+                Phrases(),
+            )
 
         testSubject.state.test {
             assertThat(awaitLoaded())
@@ -144,7 +178,13 @@ class HomeViewModelTest {
         val overview = BackupOverview.notSetUp()
         val verifier = Verifier(VerifyOutcome.PROBLEMS_FOUND)
         val testSubject =
-            HomeViewModel(Repository(flowOf(overview)), Scheduler(), Accounts(), verifier)
+            HomeViewModel(
+                Repository(flowOf(overview)),
+                Scheduler(),
+                Accounts(),
+                verifier,
+                Phrases(),
+            )
 
         testSubject.state.test {
             awaitLoaded()
@@ -232,7 +272,17 @@ class HomeViewModelTest {
         override fun cancelSchedule() = Unit
     }
 
+    private class Phrases : RecoveryPhraseStore {
+        override suspend fun save(words: List<String>) = Unit
+
+        override suspend fun load(): List<String> = WORDS
+
+        override suspend fun exists() = true
+    }
+
     private companion object {
+        val WORDS = List(12) { "word$it" }
+
         val ACCOUNT =
             CloudAccount(
                 "id",

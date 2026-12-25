@@ -31,10 +31,15 @@ fun OnboardingFlow(
     visible: Boolean,
     onClose: () -> Unit,
     modifier: Modifier = Modifier,
+    moving: Boolean = false,
     viewModel: OnboardingViewModel = hiltViewModel(),
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
-    LaunchedEffect(visible) { if (visible) viewModel.onEvent(OnboardingEvent.Start) }
+    LaunchedEffect(visible) {
+        if (visible) {
+            viewModel.onEvent(if (moving) OnboardingEvent.StartMove else OnboardingEvent.Start)
+        }
+    }
     val pickFolder =
         rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri ->
             viewModel.onEvent(OnboardingEvent.LocationPicked(uri?.toString()))
@@ -44,7 +49,10 @@ fun OnboardingFlow(
         visible = visible,
         onEvent = viewModel::onEvent,
         onPickFolder = { pickFolder.launch(null) },
-        onClose = onClose,
+        onClose = {
+            viewModel.onEvent(OnboardingEvent.Close)
+            onClose()
+        },
         modifier = modifier,
     )
 }
@@ -160,7 +168,16 @@ private fun DoneSheet(
     PvotOnboardingSheet(
         visible = visible,
         title = stringResource(R.string.onboarding_done_title),
-        message = stringResource(R.string.onboarding_done_message, state.locationName.orEmpty()),
+        message =
+            if (state.moving) {
+                stringResource(
+                    R.string.onboarding_moved_message,
+                    state.locationName.orEmpty(),
+                    state.previous?.name.orEmpty(),
+                )
+            } else {
+                stringResource(R.string.onboarding_done_message, state.locationName.orEmpty())
+            },
         icon = { StepIcon(R.drawable.ic_t_lock) },
         primaryActionLabel = stringResource(R.string.onboarding_done),
         onPrimaryAction = onClose,

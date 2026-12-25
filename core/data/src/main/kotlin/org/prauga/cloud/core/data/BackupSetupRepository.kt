@@ -17,6 +17,8 @@ interface BackupSetupRepository {
 
     suspend fun chooseCloud(accountId: String): SavedLocation?
 
+    suspend fun useLocation(location: SavedLocation)
+
     suspend fun setCategories(categories: Set<BackupCategory>)
 
     suspend fun confirmPhrase()

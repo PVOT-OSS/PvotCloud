@@ -8,6 +8,10 @@ import org.prauga.cloud.core.model.BackupCategory
 sealed interface OnboardingEvent {
     data object Start : OnboardingEvent
 
+    data object StartMove : OnboardingEvent
+
+    data object Close : OnboardingEvent
+
     data object Continue : OnboardingEvent
 
     data class LocationPicked(val treeUri: String?) : OnboardingEvent

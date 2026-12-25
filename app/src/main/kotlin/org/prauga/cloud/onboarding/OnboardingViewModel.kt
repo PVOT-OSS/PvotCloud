@@ -13,6 +13,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
@@ -58,6 +59,8 @@ internal constructor(
     fun onEvent(event: OnboardingEvent) {
         when (event) {
             OnboardingEvent.Start -> mutableState.value = OnboardingUiState()
+            OnboardingEvent.StartMove,
+            OnboardingEvent.Close -> onMoveEvent(event)
             OnboardingEvent.Continue ->
                 mutableState.update { it.copy(step = OnboardingStep.LOCATION) }
             is OnboardingEvent.LocationPicked ->
@@ -130,7 +133,45 @@ internal constructor(
         }
     }
 
+    // Choosing a location saves it at once, so leaving a move half-way puts the old one back.
+    private fun onMoveEvent(event: OnboardingEvent) {
+        val current = mutableState.value
+        val previous = current.previous
+        when {
+            event == OnboardingEvent.StartMove ->
+                viewModelScope.launch {
+                    mutableState.value =
+                        OnboardingUiState(
+                            step = OnboardingStep.LOCATION,
+                            moving = true,
+                            previous = setup.settings.first().location,
+                        )
+                }
+            !current.moving || current.step == OnboardingStep.DONE || previous == null -> Unit
+            current.chosen != null && current.chosen != previous ->
+                viewModelScope.launch { setup.useLocation(previous) }
+        }
+    }
+
+    private suspend fun arriveMoving(location: SavedLocation) {
+        val check = setup.findBackup(location)
+        val stored = phraseStore.load()
+        val opens =
+            check == BackupCheck.FOUND &&
+                stored != null &&
+                setup.checkPhrase(location, stored) == PhraseCheck.OPENS
+        mutableState.update {
+            val moved = it.copy(busy = false, chosen = location, locationName = location.name)
+            when {
+                check == BackupCheck.UNREACHABLE -> it.copy(busy = false, locationFailed = true)
+                check == BackupCheck.NONE || opens -> moved.copy(step = OnboardingStep.DONE)
+                else -> moved.copy(step = OnboardingStep.EXISTING)
+            }
+        }
+    }
+
     private suspend fun arrive(location: SavedLocation) {
+        if (mutableState.value.moving) return arriveMoving(location)
         val check = setup.findBackup(location)
         mutableState.update {
             when (check) {
@@ -176,7 +217,12 @@ internal constructor(
                     phraseStore.save(words)
                     setup.confirmPhrase()
                     mutableState.update {
-                        it.copy(busy = false, step = OnboardingStep.CATEGORIES, phraseInput = "")
+                        it.copy(
+                            busy = false,
+                            step =
+                                if (it.moving) OnboardingStep.DONE else OnboardingStep.CATEGORIES,
+                            phraseInput = "",
+                        )
                     }
                 }
                 PhraseCheck.WRONG ->

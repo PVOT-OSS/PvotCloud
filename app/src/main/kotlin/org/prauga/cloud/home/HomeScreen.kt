@@ -55,8 +55,11 @@ fun HomeScreen(
     viewModel: HomeViewModel = hiltViewModel(),
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
+    val revealed by viewModel.revealedPhrase.collectAsStateWithLifecycle()
     var settingUp by rememberSaveable { mutableStateOf(false) }
+    var moving by rememberSaveable { mutableStateOf(false) }
     val askThenBackUp = rememberPermissionRequest { viewModel.onEvent(HomeEvent.BackUpNow) }
+    val revealPhrase = rememberDeviceCheck { viewModel.onEvent(HomeEvent.RevealPhrase) }
     LifecycleResumeEffect(viewModel) {
         viewModel.onEvent(HomeEvent.RefreshAccounts)
         onPauseOrDispose {}
@@ -66,12 +69,28 @@ fun HomeScreen(
         onEvent = viewModel::onEvent,
         onSetUp = { settingUp = true },
         onBackUpNow = { askThenBackUp(mediaPermissions()) },
-        onOpenApps = onOpenApps,
-        onAddAccount = onAddAccount,
-        onOpenAccount = onOpenAccount,
+        actions =
+            HomeActions(
+                onOpenApps = onOpenApps,
+                onAddAccount = onAddAccount,
+                onOpenAccount = onOpenAccount,
+                onChangeLocation = { moving = true },
+                onRevealPhrase = revealPhrase,
+            ),
         modifier = modifier,
     )
-    OnboardingFlow(visible = settingUp, onClose = { settingUp = false })
+    OnboardingFlow(
+        visible = settingUp || moving,
+        moving = moving,
+        onClose = {
+            settingUp = false
+            moving = false
+        },
+    )
+    PhraseSheet(
+        phrase = revealed?.joinToString(" "),
+        onDismiss = { viewModel.onEvent(HomeEvent.HidePhrase) },
+    )
 }
 
 @Composable
@@ -80,9 +99,7 @@ private fun HomeContent(
     onEvent: (HomeEvent) -> Unit,
     onSetUp: () -> Unit,
     onBackUpNow: () -> Unit,
-    onOpenApps: () -> Unit,
-    onAddAccount: () -> Unit,
-    onOpenAccount: (String) -> Unit,
+    actions: HomeActions,
     modifier: Modifier = Modifier,
 ) {
     when (state) {
@@ -100,9 +117,7 @@ private fun HomeContent(
                 onEvent = onEvent,
                 onSetUp = onSetUp,
                 onBackUpNow = onBackUpNow,
-                onOpenApps = onOpenApps,
-                onAddAccount = onAddAccount,
-                onOpenAccount = onOpenAccount,
+                actions = actions,
                 modifier = modifier,
             )
     }
@@ -114,9 +129,7 @@ private fun Overview(
     onEvent: (HomeEvent) -> Unit,
     onSetUp: () -> Unit,
     onBackUpNow: () -> Unit,
-    onOpenApps: () -> Unit,
-    onAddAccount: () -> Unit,
-    onOpenAccount: (String) -> Unit,
+    actions: HomeActions,
     modifier: Modifier = Modifier,
 ) {
     val overview = data.overview
@@ -126,13 +139,13 @@ private fun Overview(
     PvotScreen(modifier.fillMaxSize()) {
         item { Header(Modifier.fillMaxWidth()) }
         if (accounts.isEmpty()) {
-            item { AddAccountGroup(onAddAccount, Modifier.fillMaxWidth()) }
+            item { AddAccountGroup(actions.onAddAccount, Modifier.fillMaxWidth()) }
         }
         accounts.forEach { summary ->
             item(key = summary.account.id) {
                 AccountCard(
                     summary = summary,
-                    onClick = { onOpenAccount(summary.account.id) },
+                    onClick = { actions.onOpenAccount(summary.account.id) },
                     modifier = Modifier.fillMaxWidth(),
                 )
             }
@@ -145,11 +158,18 @@ private fun Overview(
             item { WideButton(stringResource(R.string.home_back_up_now), onBackUpNow) }
         }
         item { ContentsGrid(overview) }
-        item { SecurityGroup(data, { onEvent(HomeEvent.Verify) }, Modifier.fillMaxWidth()) }
+        item {
+            SecurityGroup(
+                data,
+                { onEvent(HomeEvent.Verify) },
+                actions.onRevealPhrase,
+                Modifier.fillMaxWidth(),
+            )
+        }
         item {
             SettingsGroup(
                 overview,
-                onOpenApps,
+                actions,
                 { onEvent(HomeEvent.SetSchedule(it)) },
                 Modifier.fillMaxWidth(),
             )
@@ -185,7 +205,12 @@ private fun ContentsGrid(overview: BackupOverview, modifier: Modifier = Modifier
 }
 
 @Composable
-private fun SecurityGroup(data: HomeData, onVerify: () -> Unit, modifier: Modifier = Modifier) {
+private fun SecurityGroup(
+    data: HomeData,
+    onVerify: () -> Unit,
+    onRevealPhrase: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
     val overview = data.overview
     val setUp = overview.location != null && overview.recoveryPhraseSaved
     PvotListGroup(modifier) {
@@ -194,9 +219,10 @@ private fun SecurityGroup(data: HomeData, onVerify: () -> Unit, modifier: Modifi
                 R.drawable.ic_t_key,
                 R.string.home_recovery_phrase,
                 stringResource(
-                    if (overview.recoveryPhraseSaved) R.string.home_value_saved
+                    if (overview.recoveryPhraseSaved) R.string.home_value_show
                     else R.string.home_value_not_set
                 ),
+                onClick = if (overview.recoveryPhraseSaved) onRevealPhrase else null,
             )
         }
         item {
@@ -234,7 +260,7 @@ private fun verifyText(verify: VerifyState, lastVerified: Instant?): String =
 @Composable
 private fun SettingsGroup(
     overview: BackupOverview,
-    onOpenApps: () -> Unit,
+    actions: HomeActions,
     onSetSchedule: (BackupSchedule) -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -254,6 +280,7 @@ private fun SettingsGroup(
                 R.drawable.ic_t_folder,
                 R.string.home_location,
                 overview.location?.name ?: stringResource(R.string.home_value_not_chosen),
+                onClick = if (overview.recoveryPhraseSaved) actions.onChangeLocation else null,
             )
         }
         item {
@@ -280,7 +307,7 @@ private fun SettingsGroup(
                         overview.connectedApps,
                         overview.connectedApps,
                     ),
-                onClick = onOpenApps,
+                onClick = actions.onOpenApps,
             )
         }
     }

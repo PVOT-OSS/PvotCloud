@@ -38,6 +38,11 @@
     <string name="home_value_none">None</string>
     <string name="home_value_not_yet">Not yet</string>
     <string name="home_value_coming_soon">Coming soon</string>
+    <string name="home_value_show">Show</string>
+    <string name="home_phrase_check_title">Show your recovery phrase</string>
+    <string name="home_phrase_title">Your recovery phrase</string>
+    <string name="home_phrase_message">Keep these 12 words somewhere safe and private. Anyone with them can open your backups.</string>
+    <string name="home_phrase_word">%1$d. %2$s</string>
     <string name="home_schedule_daily_summary">Once a day while the phone charges. Backups to a cloud account wait for Wi-Fi.</string>
     <string name="home_schedule_manual_summary">Only when you tap Back up now.</string>
     <plurals name="home_items">
@@ -89,6 +94,7 @@
     <string name="onboarding_done_title">You\'re all set</string>
     <string name="onboarding_done_message">Backups will go to %1$s, encrypted with your recovery phrase.</string>
     <string name="onboarding_done">Done</string>
+    <string name="onboarding_moved_message">Backups will now go to %1$s. Earlier backups stay in %2$s until you delete them.</string>
 
     <string name="home_back_up_now">Back up now</string>
     <string name="home_status_running">Backing up…</string>

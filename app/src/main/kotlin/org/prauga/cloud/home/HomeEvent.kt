@@ -15,4 +15,8 @@ sealed interface HomeEvent {
     data object Verify : HomeEvent
 
     data class SetSchedule(val schedule: BackupSchedule) : HomeEvent
+
+    data object RevealPhrase : HomeEvent
+
+    data object HidePhrase : HomeEvent
 }

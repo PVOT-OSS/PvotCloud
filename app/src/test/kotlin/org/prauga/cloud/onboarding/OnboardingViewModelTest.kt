@@ -54,6 +54,10 @@ class OnboardingViewModelTest {
                 stored.value = stored.value.copy(location = it)
             }
 
+        override suspend fun useLocation(location: SavedLocation) {
+            stored.value = stored.value.copy(location = location)
+        }
+
         override suspend fun setCategories(categories: Set<BackupCategory>) {
             stored.value = stored.value.copy(categories = categories)
         }
@@ -140,6 +144,37 @@ class OnboardingViewModelTest {
             val word = if (correct) right else question.options.first { it != right }
             testSubject.onEvent(OnboardingEvent.Answer(question.position, word))
         }
+    }
+
+    @Test
+    fun movingToAnEmptyFolder_keepsThePhraseAndFinishes() {
+        val phrase = RecoveryPhrase.generate()
+        store.saved = phrase
+        setup.stored.value =
+            BackupSettings(location = SavedLocation.Folder("old", "Old"), phraseConfirmed = true)
+        testSubject.onEvent(OnboardingEvent.StartMove)
+        assertThat(state.step).isEqualTo(OnboardingStep.LOCATION)
+
+        testSubject.onEvent(OnboardingEvent.LocationPicked("new"))
+
+        assertThat(state.step).isEqualTo(OnboardingStep.DONE)
+        assertThat(store.saved).isEqualTo(phrase)
+        assertThat(setup.stored.value.location).isEqualTo(SavedLocation.Folder("new", "SanDisk"))
+    }
+
+    @Test
+    fun movingToABackupWithAnotherPhrase_thenClosing_putsTheOldLocationBack() {
+        store.saved = RecoveryPhrase.generate()
+        setup.backups["new"] = RecoveryPhrase.generate()
+        val old = SavedLocation.Folder("old", "Old")
+        setup.stored.value = BackupSettings(location = old, phraseConfirmed = true)
+        testSubject.onEvent(OnboardingEvent.StartMove)
+        testSubject.onEvent(OnboardingEvent.LocationPicked("new"))
+        assertThat(state.step).isEqualTo(OnboardingStep.EXISTING)
+
+        testSubject.onEvent(OnboardingEvent.Close)
+
+        assertThat(setup.stored.value.location).isEqualTo(old)
     }
 
     @Test
