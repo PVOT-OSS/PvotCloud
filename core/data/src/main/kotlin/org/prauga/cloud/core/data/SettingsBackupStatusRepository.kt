@@ -7,6 +7,7 @@ import javax.inject.Inject
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withContext
 import org.prauga.cloud.core.datastore.BackupFoldersDataSource
 import org.prauga.cloud.core.datastore.BackupSettingsDataSource
@@ -36,15 +37,14 @@ constructor(
                             BackupLocation(it.name, onNetwork = it is SavedLocation.Cloud)
                         },
                     categories =
-                        BackupCategory.entries
-                            .filter { it in settings.categories }
-                            .map {
-                                CategoryStatus(
-                                    it,
-                                    settings.counts[it]?.items,
-                                    settings.counts[it]?.bytes,
-                                )
-                            },
+                        BackupCategory.entries.map {
+                            CategoryStatus(
+                                it,
+                                settings.counts[it]?.items,
+                                settings.counts[it]?.bytes,
+                                included = it in settings.categories,
+                            )
+                        },
                     recoveryPhraseSaved = settings.phraseConfirmed,
                     lastBackup = settings.lastBackup,
                     lastVerified = settings.lastVerified,
@@ -55,6 +55,11 @@ constructor(
         }
 
     override suspend fun setSchedule(schedule: BackupSchedule) = dataSource.setSchedule(schedule)
+
+    override suspend fun setIncluded(category: BackupCategory, included: Boolean) {
+        val categories = dataSource.settings.first().categories
+        dataSource.setCategories(if (included) categories + category else categories - category)
+    }
 
     override suspend fun addFolder(treeUri: String): Boolean {
         val name = withContext(ioDispatcher) { folderAccess.keep(treeUri) } ?: return false

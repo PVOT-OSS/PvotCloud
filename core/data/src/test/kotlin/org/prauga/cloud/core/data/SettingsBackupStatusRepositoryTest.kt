@@ -98,14 +98,45 @@ class SettingsBackupStatusRepositoryTest {
             assertThat(after.location?.name).isEqualTo("SanDisk")
             assertThat(after.recoveryPhraseSaved).isTrue()
             assertThat(after.connectedApps).isEqualTo(1)
-            assertThat(after.categories.map { it.category })
+            assertThat(after.categories.filter { it.included }.map { it.category })
                 .isEqualTo(listOf(BackupCategory.PHOTOS, BackupCategory.CONTACTS))
+            assertThat(after.categories.map { it.category }).isEqualTo(BackupCategory.entries)
             assertThat(backedUp)
                 .prop(BackupOverview::lastBackup)
                 .isEqualTo(LastBackup(finished, BackupOutcome.SUCCESS))
             assertThat(backedUp.itemsOf(BackupCategory.PHOTOS)).isEqualTo(12)
             assertThat(backedUp.itemsOf(BackupCategory.CONTACTS)).isNull()
         }
+
+    @Test
+    fun aCategoryCanBeLeftOutAndAddedBack() =
+        runTest(UnconfinedTestDispatcher()) {
+            val store =
+                PreferenceDataStoreFactory.create(scope = backgroundScope) {
+                    folder.root.resolve("included.preferences_pb")
+                }
+            val dataSource = BackupSettingsDataSource(store)
+            val testSubject =
+                SettingsBackupStatusRepository(
+                    dataSource,
+                    BackupFoldersDataSource(store),
+                    Folders(),
+                    UnconfinedTestDispatcher(testScheduler),
+                )
+            dataSource.setCategories(setOf(BackupCategory.CONTACTS, BackupCategory.PHOTOS))
+
+            testSubject.setIncluded(BackupCategory.CONTACTS, false)
+            val left = testSubject.overview.first()
+            testSubject.setIncluded(BackupCategory.FOLDERS, true)
+            val added = testSubject.overview.first()
+
+            assertThat(left.isIncluded(BackupCategory.CONTACTS)).isFalse()
+            assertThat(left.isIncluded(BackupCategory.PHOTOS)).isTrue()
+            assertThat(added.isIncluded(BackupCategory.FOLDERS)).isTrue()
+        }
+
+    private fun BackupOverview.isIncluded(category: BackupCategory): Boolean =
+        categories.first { it.category == category }.included
 
     private fun BackupOverview.itemsOf(category: BackupCategory): Int? =
         categories.first { it.category == category }.items

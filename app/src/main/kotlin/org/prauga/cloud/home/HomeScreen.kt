@@ -8,7 +8,6 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -17,7 +16,6 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.heading
@@ -30,8 +28,6 @@ import com.prauga.pvot.coreui.PvotErrorContent
 import com.prauga.pvot.coreui.PvotLoadingContent
 import com.prauga.pvot.coreui.UiState
 import com.prauga.pvot.designsystem.components.PvotScreen
-import com.prauga.pvot.designsystem.components.PvotStatus
-import com.prauga.pvot.designsystem.components.PvotTileGrid
 import com.prauga.pvot.designsystem.components.button.PvotButton
 import com.prauga.pvot.designsystem.components.list.PvotListGroup
 import com.prauga.pvot.designsystem.theme.PvotSpacing
@@ -69,9 +65,13 @@ fun HomeScreen(
         onSetUp = { settingUp = true },
         onBackUpNow = {
             val chosen =
-                (state as? UiState.Success)?.data?.overview?.categories.orEmpty().map {
-                    it.category
-                }
+                (state as? UiState.Success)
+                    ?.data
+                    ?.overview
+                    ?.categories
+                    .orEmpty()
+                    .filter { it.included }
+                    .map { it.category }
             askThenBackUp.ask(backupPermissions(chosen))
         },
         actions =
@@ -169,7 +169,7 @@ private fun Overview(
         } else if (running == null) {
             item { WideButton(stringResource(R.string.home_back_up_now), onBackUpNow) }
         }
-        item { ContentsGrid(overview) }
+        item { ContentsGrid(overview, onEvent, actions.onOpenApps) }
         item {
             SecurityGroup(
                 data,
@@ -188,28 +188,6 @@ private fun Overview(
 @Composable
 private fun WideButton(text: String, onClick: () -> Unit, modifier: Modifier = Modifier) {
     PvotButton(text = text, onClick = onClick, modifier = modifier.fillMaxWidth())
-}
-
-@Composable
-private fun ContentsGrid(overview: BackupOverview, modifier: Modifier = Modifier) {
-    val tiles = overview.categories.map { status -> tileFor(status) }
-    PvotTileGrid(
-        title =
-            stringResource(
-                if (overview.lastBackup == null) R.string.home_contents_planned
-                else R.string.home_contents_saved
-            ),
-        status = if (overview.lastBackup == null) PvotStatus.Neutral else PvotStatus.Good,
-        modifier = modifier,
-    ) {
-        tiles.forEach { tile ->
-            tile(
-                title = tile.title,
-                value = tile.value,
-                icon = { Icon(painterResource(tile.icon), contentDescription = null) },
-            )
-        }
-    }
 }
 
 @Composable

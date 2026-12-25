@@ -95,14 +95,18 @@ internal fun ScheduleSheet(
                             BackupSchedule.MANUAL -> R.string.home_schedule_manual_summary
                         }
                     ),
-                icon =
-                    if (schedule == current) {
-                        { Icon(painterResource(R.drawable.ic_t_check), contentDescription = null) }
-                    } else {
-                        null
-                    },
+                icon = { ChoiceIcon(chosen = schedule == current) },
                 onClick = { onChoose(schedule) },
             )
         }
     }
+}
+
+/** Marks the chosen option of a sheet, and keeps the others lined up with it. */
+@Composable
+internal fun ChoiceIcon(chosen: Boolean) {
+    Icon(
+        painterResource(if (chosen) R.drawable.ic_t_check else R.drawable.ic_t_circle),
+        contentDescription = null,
+    )
 }

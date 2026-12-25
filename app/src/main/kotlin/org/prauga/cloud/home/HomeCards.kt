@@ -210,9 +210,14 @@ internal fun tileFor(status: CategoryStatus): CategoryTile {
     val value =
         when {
             !status.category.available -> stringResource(R.string.home_value_coming_soon)
+            !status.included -> stringResource(R.string.home_value_off)
+            bytes != null && bytes > 0 && status.category in SIZED ->
+                Formatter.formatShortFileSize(LocalContext.current, bytes)
             items != null -> pluralStringResource(R.plurals.home_items, items, items)
-            bytes != null -> Formatter.formatShortFileSize(LocalContext.current, bytes)
             else -> stringResource(R.string.home_value_not_yet)
         }
     return CategoryTile(stringResource(title), value, icon)
 }
+
+/** Categories whose size says more than their count; contacts and events are tiny. */
+private val SIZED = setOf(BackupCategory.PHOTOS, BackupCategory.APPS, BackupCategory.FOLDERS)

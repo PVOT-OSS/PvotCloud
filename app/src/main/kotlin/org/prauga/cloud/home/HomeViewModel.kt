@@ -92,6 +92,8 @@ constructor(
             HomeEvent.HidePhrase -> phrase.value = null
             is HomeEvent.SetSchedule ->
                 viewModelScope.launch { repository.setSchedule(event.schedule) }
+            is HomeEvent.SetIncluded ->
+                viewModelScope.launch { repository.setIncluded(event.category, event.included) }
         }
     }
 

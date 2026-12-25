@@ -3,4 +3,9 @@
 
 package org.prauga.cloud.core.model
 
-data class CategoryStatus(val category: BackupCategory, val items: Int?, val bytes: Long?)
+data class CategoryStatus(
+    val category: BackupCategory,
+    val items: Int?,
+    val bytes: Long?,
+    val included: Boolean = true,
+)

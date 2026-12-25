@@ -29,6 +29,7 @@ import org.prauga.cloud.core.data.BackupStatusRepository
 import org.prauga.cloud.core.data.BackupVerification
 import org.prauga.cloud.core.data.CloudAccountRepository
 import org.prauga.cloud.core.keys.RecoveryPhraseStore
+import org.prauga.cloud.core.model.BackupCategory
 import org.prauga.cloud.core.model.BackupOverview
 import org.prauga.cloud.core.model.BackupSchedule
 import org.prauga.cloud.core.model.CloudAccount
@@ -103,6 +104,17 @@ class HomeViewModelTest {
         advanceUntilIdle()
 
         assertThat(repository.schedules).containsExactly(BackupSchedule.MANUAL)
+    }
+
+    @Test
+    fun leavingACategoryOutSavesIt() = runTest {
+        val repository = Repository(flowOf(BackupOverview.notSetUp()))
+        val testSubject = HomeViewModel(repository, Scheduler(), Accounts(), Verifier(), Phrases())
+
+        testSubject.onEvent(HomeEvent.SetIncluded(BackupCategory.CONTACTS, false))
+        advanceUntilIdle()
+
+        assertThat(repository.included).containsExactly(BackupCategory.CONTACTS to false)
     }
 
     @Test
@@ -213,9 +225,14 @@ class HomeViewModelTest {
 
     private class Repository(override val overview: Flow<BackupOverview>) : BackupStatusRepository {
         val schedules = mutableListOf<BackupSchedule>()
+        val included = mutableListOf<Pair<BackupCategory, Boolean>>()
 
         override suspend fun setSchedule(schedule: BackupSchedule) {
             schedules += schedule
+        }
+
+        override suspend fun setIncluded(category: BackupCategory, included: Boolean) {
+            this.included += category to included
         }
 
         override suspend fun addFolder(treeUri: String) = true

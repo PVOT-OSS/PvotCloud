@@ -277,4 +277,19 @@
     <string name="permissions_notifications">Notifications: to show how a backup is going and tell you when it\'s done.</string>
     <string name="permissions_continue">Continue</string>
     <string name="permissions_not_now">Not now</string>
+    <string name="home_value_off">Off</string>
+    <string name="category_include">Back up</string>
+    <string name="category_include_summary">Included in every backup</string>
+    <string name="category_exclude">Leave out</string>
+    <string name="category_exclude_summary">Copies already saved stay in older backups</string>
+    <string name="category_saved">%1$s in the last backup</string>
+    <string name="category_saved_size">%1$s, %2$s in the last backup</string>
+    <string name="category_not_saved">Not in a backup yet. It\'s saved the next time you back up.</string>
+    <string name="category_about_photos">Every photo and video on this phone, with where it was taken.</string>
+    <string name="category_about_contacts">All your contacts, saved as a contacts file any phone can import.</string>
+    <string name="category_about_calendars">Events from the calendars on this phone, saved as calendar files.</string>
+    <string name="category_about_apps">Data from apps that use Pvot Cloud. You choose which apps.</string>
+    <string name="category_about_folders">The folders you choose, with everything in them.</string>
+    <string name="category_choose_apps">Choose apps</string>
+    <string name="category_choose_folders">Choose folders</string>
 </resources>

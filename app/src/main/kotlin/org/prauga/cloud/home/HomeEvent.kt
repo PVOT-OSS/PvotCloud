@@ -3,6 +3,7 @@
 
 package org.prauga.cloud.home
 
+import org.prauga.cloud.core.model.BackupCategory
 import org.prauga.cloud.core.model.BackupSchedule
 
 sealed interface HomeEvent {
@@ -15,6 +16,8 @@ sealed interface HomeEvent {
     data object Verify : HomeEvent
 
     data class SetSchedule(val schedule: BackupSchedule) : HomeEvent
+
+    data class SetIncluded(val category: BackupCategory, val included: Boolean) : HomeEvent
 
     data object RevealPhrase : HomeEvent
 
