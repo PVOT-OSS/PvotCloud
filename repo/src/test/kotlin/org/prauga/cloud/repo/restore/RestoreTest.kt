@@ -102,6 +102,21 @@ class RestoreTest {
         )
     }
 
+    @Test
+    fun listShowsOneFolderAtATime() {
+        val (restore, tree) = backupAndOpen()
+
+        assertEquals(
+            listOf("DCIM", "Documents", "empty", "latest"),
+            restore.list(tree, "").orEmpty().map { it.name },
+        )
+        assertEquals(
+            listOf("IMG_0001.jpg", "IMG_0002.jpg"),
+            restore.list(tree, "DCIM/Camera").orEmpty().map { it.name },
+        )
+        assertEquals(null, restore.list(tree, "DCIM/Missing"))
+    }
+
     @Test(expected = RepositoryException.MissingBlob::class)
     fun missingBlobIsReported() {
         val (_, tree) = backupAndOpen()

@@ -17,6 +17,17 @@ class Restore(private val repository: Repository, private val index: MasterIndex
 
     fun entries(tree: Id): Sequence<RestoreEntry> = sequence { walk(tree, "") }
 
+    /** The nodes directly inside [path] ("" for the top), or null if [path] isn't a folder. */
+    fun list(tree: Id, path: String): List<Node>? {
+        var current = tree
+        for (name in path.split('/').filter(String::isNotEmpty)) {
+            val next =
+                Tree.decode(load(BlobType.TREE, current)).nodes.firstOrNull { it.name == name }
+            current = next?.subtree ?: return null
+        }
+        return Tree.decode(load(BlobType.TREE, current)).nodes
+    }
+
     fun open(node: Node): InputStream {
         require(node.type == NodeType.FILE) { "${node.name} is not a file" }
         val content = node.content.orEmpty()
