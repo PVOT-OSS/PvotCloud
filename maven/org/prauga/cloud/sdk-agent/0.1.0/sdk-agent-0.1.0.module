@@ -1,0 +1,110 @@
+{
+  "formatVersion": "1.1",
+  "component": {
+    "group": "org.prauga.cloud",
+    "module": "sdk-agent",
+    "version": "0.1.0",
+    "attributes": {
+      "org.gradle.status": "release"
+    }
+  },
+  "createdBy": {
+    "gradle": {
+      "version": "9.6.0"
+    }
+  },
+  "variants": [
+    {
+      "name": "releaseVariantReleaseApiPublication",
+      "attributes": {
+        "org.gradle.category": "library",
+        "org.gradle.dependency.bundling": "external",
+        "org.gradle.libraryelements": "aar",
+        "org.gradle.usage": "java-api"
+      },
+      "dependencies": [
+        {
+          "group": "org.prauga.cloud",
+          "module": "sdk-api",
+          "version": {
+            "requires": "0.1.0"
+          }
+        },
+        {
+          "group": "org.jetbrains.kotlin",
+          "module": "kotlin-stdlib",
+          "version": {
+            "requires": "2.4.21"
+          }
+        }
+      ],
+      "files": [
+        {
+          "name": "sdk-agent-0.1.0.aar",
+          "url": "sdk-agent-0.1.0.aar",
+          "size": 74679,
+          "sha512": "4f3466060cd8f94ba5c9e58fc85c770ba0a159fbe9996c88645aba110e725a0055520c7c75e3f791499250923490026215b7e806f020a7fcad0efcae6cc4ebae",
+          "sha256": "229fde19ec703107cd193592327db1a3c291c1f90d32a8f6d0afa93b6436ad93",
+          "sha1": "491574fbd8a50c1f893b78cbd381886426ab4fa8",
+          "md5": "c415efab5035650661f8760263862976"
+        }
+      ]
+    },
+    {
+      "name": "releaseVariantReleaseRuntimePublication",
+      "attributes": {
+        "org.gradle.category": "library",
+        "org.gradle.dependency.bundling": "external",
+        "org.gradle.libraryelements": "aar",
+        "org.gradle.usage": "java-runtime"
+      },
+      "dependencies": [
+        {
+          "group": "org.prauga.cloud",
+          "module": "sdk-api",
+          "version": {
+            "requires": "0.1.0"
+          }
+        },
+        {
+          "group": "org.jetbrains.kotlin",
+          "module": "kotlin-stdlib",
+          "version": {
+            "requires": "2.4.21"
+          }
+        }
+      ],
+      "files": [
+        {
+          "name": "sdk-agent-0.1.0.aar",
+          "url": "sdk-agent-0.1.0.aar",
+          "size": 74679,
+          "sha512": "4f3466060cd8f94ba5c9e58fc85c770ba0a159fbe9996c88645aba110e725a0055520c7c75e3f791499250923490026215b7e806f020a7fcad0efcae6cc4ebae",
+          "sha256": "229fde19ec703107cd193592327db1a3c291c1f90d32a8f6d0afa93b6436ad93",
+          "sha1": "491574fbd8a50c1f893b78cbd381886426ab4fa8",
+          "md5": "c415efab5035650661f8760263862976"
+        }
+      ]
+    },
+    {
+      "name": "releaseVariantReleaseSourcePublication",
+      "attributes": {
+        "org.gradle.category": "documentation",
+        "org.gradle.dependency.bundling": "external",
+        "org.gradle.docstype": "sources",
+        "org.gradle.usage": "java-runtime"
+      },
+      "files": [
+        {
+          "name": "sdk-agent-0.1.0-sources.jar",
+          "url": "sdk-agent-0.1.0-sources.jar",
+          "size": 18267,
+          "sha512": "b08a71f2959b305c5a5247a021b029e2e737dd04f0f0fbee8bbc547a8e109600f5de84382b690a91a467214f388fa356e38e1355f50bc1574427fcc3ff6e59ce",
+          "sha256": "a3ad522a34f1d97e8264d358724e56544503de8265994bdbbff03b6b09106bba",
+          "sha1": "20d42cdf75293afbdf45b4754d4853d1271c9622",
+          "md5": "5ee63c444d6eb6c9a456b16f1dc420c5"
+        }
+      ]
+    }
+  ]
+}
