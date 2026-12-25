@@ -29,6 +29,7 @@ import org.prauga.cloud.core.model.BackupSettings
 import org.prauga.cloud.core.model.CategoryCount
 import org.prauga.cloud.core.model.RunProgress
 import org.prauga.cloud.core.model.RunResult
+import org.prauga.cloud.core.model.SavedLocation
 import org.prauga.cloud.repo.Backend
 import org.prauga.cloud.repo.FileType
 import org.prauga.cloud.repo.Repository
@@ -127,7 +128,7 @@ constructor(
             counts[BackupCategory.PHOTOS] = CategoryCount(items.size, items.sumOf { it.size })
         }
         addPersonalData(categories, roots, counts)
-        addFolders(categories, roots, counts)
+        addFolders(current, roots, counts)
         val appResults = exportApps(current, roots, counts)
         val totalFiles = counts.values.sumOf { it.items }
         val totalBytes = counts.values.sumOf { it.bytes }
@@ -180,17 +181,22 @@ constructor(
     }
 
     private suspend fun addFolders(
-        categories: Set<BackupCategory>,
+        current: BackupSettings,
         roots: MutableList<SourceEntry>,
         counts: MutableMap<BackupCategory, CategoryCount>,
     ) {
         val chosen = folders.folders.first()
-        if (BackupCategory.FOLDERS !in categories || chosen.isEmpty()) return
+        if (BackupCategory.FOLDERS !in current.categories || chosen.isEmpty()) return
+        val backupFolder =
+            (current.location as? SavedLocation.Folder)?.let {
+                SafDocumentTree(context.contentResolver, Uri.parse(it.uri)).rootId
+            }
         roots +=
             FolderSource.tree(
                 chosen.map {
                     it.name to SafDocumentTree(context.contentResolver, Uri.parse(it.uri))
-                }
+                },
+                skip = setOfNotNull(backupFolder),
             )
         counts[BackupCategory.FOLDERS] = CategoryCount(chosen.size, 0)
     }

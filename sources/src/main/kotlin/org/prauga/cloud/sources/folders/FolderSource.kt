@@ -14,17 +14,25 @@ import org.prauga.cloud.sources.GeneratedDirectory
 import org.prauga.cloud.storage.DocumentEntry
 import org.prauga.cloud.storage.DocumentTree
 
-/** The folders the user chose, each read through its document tree, under `folders/`. */
+/**
+ * The folders the user chose, each read through its document tree, under `folders/`. Documents in
+ * [skip] are left out, so a chosen folder that holds the backup itself doesn't copy it into itself.
+ */
 object FolderSource {
     private const val ROOT_NAME = "folders"
 
-    fun tree(folders: List<Pair<String, DocumentTree>>): SourceDirectory {
+    fun tree(
+        folders: List<Pair<String, DocumentTree>>,
+        skip: Set<String> = emptySet(),
+    ): SourceDirectory {
         val taken = mutableSetOf<String>()
         return GeneratedDirectory(
             ROOT_NAME,
-            folders.map { (name, tree) ->
-                Folder(unique(name, taken), tree, tree.rootId, OffsetDateTime.now())
-            },
+            folders
+                .filter { (_, tree) -> tree.rootId !in skip }
+                .map { (name, tree) ->
+                    Folder(unique(name, taken), tree, tree.rootId, OffsetDateTime.now(), skip)
+                },
         )
     }
 
@@ -43,12 +51,17 @@ object FolderSource {
         private val tree: DocumentTree,
         private val id: String,
         override val modTime: OffsetDateTime,
+        private val skip: Set<String>,
     ) : SourceDirectory {
-        override fun children(): List<SourceEntry> = tree.children(id).map { entry -> entry(entry) }
+        override fun children(): List<SourceEntry> =
+            tree.children(id).filter { it.id !in skip }.map { entry -> entry(entry) }
 
         private fun entry(entry: DocumentEntry): SourceEntry =
-            if (entry.isDirectory) Folder(entry.name, tree, entry.id, time(entry.lastModified))
-            else Document(entry, tree)
+            if (entry.isDirectory) {
+                Folder(entry.name, tree, entry.id, time(entry.lastModified), skip)
+            } else {
+                Document(entry, tree)
+            }
     }
 
     private class Document(private val entry: DocumentEntry, private val tree: DocumentTree) :
