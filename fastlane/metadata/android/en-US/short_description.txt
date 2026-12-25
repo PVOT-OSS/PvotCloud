@@ -1,1 +1,1 @@
-A PVOT-OSS app. No ads, no tracking.
+Encrypted backups of your phone to a folder, a USB drive or your own cloud.

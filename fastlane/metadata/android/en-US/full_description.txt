@@ -1,3 +1,20 @@
-Describe what the app does for the person using it, in plain sentences.
+Pvot Cloud backs up your phone to storage you choose: a folder on the phone, an SD card, a USB drive, or a folder in your Murena Workspace, Nextcloud or ownCloud account. Everything is encrypted on the phone before it leaves, so the place that stores it can't read it.
 
-No ads, no analytics, no tracking.
+What it backs up
+• Photos and videos
+• Contacts, as a contacts file you can import anywhere
+• Calendars, as calendar files
+• Any folders you choose
+• Apps that use the Pvot Cloud SDK, with their data
+
+Backs up on its own
+Once a day while the phone charges, or only when you tap Back up now. Backups to a cloud account wait for Wi-Fi. Only what changed since the last backup is copied, and older backups are thinned out each week so they don't fill your storage.
+
+Restore when you need it
+Browse any backup and copy files and photos back, import contacts and calendars, or restore everything onto a new phone with your 12-word recovery phrase.
+
+Open format
+Backups use the restic format, so you can check and restore them on a computer with restic and your recovery phrase.
+
+Private by design
+No account of its own, no ads, no analytics, no tracking. Pvot Cloud only talks to the storage you choose. The code is open source under the AGPL.
