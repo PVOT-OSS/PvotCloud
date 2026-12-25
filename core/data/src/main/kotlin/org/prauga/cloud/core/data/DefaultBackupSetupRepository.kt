@@ -7,7 +7,6 @@ import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import android.os.Build
-import android.provider.DocumentsContract
 import dagger.hilt.android.qualifiers.ApplicationContext
 import java.io.IOException
 import javax.inject.Inject
@@ -51,7 +50,8 @@ constructor(
             } catch (_: SecurityException) {
                 return@withContext null
             }
-            val location = SavedLocation.Folder(treeUri, displayName(uri))
+            val location =
+                SavedLocation.Folder(treeUri, context.contentResolver.treeDisplayName(uri))
             dataSource.setLocation(location)
             location
         }
@@ -105,20 +105,4 @@ constructor(
         location.copy(folder = "${SavedLocation.Cloud.DEFAULT_FOLDER} (${Build.MODEL})").also {
             dataSource.setLocation(it)
         }
-
-    private fun displayName(tree: Uri): String {
-        val documentId = DocumentsContract.getTreeDocumentId(tree)
-        val document = DocumentsContract.buildDocumentUriUsingTree(tree, documentId)
-        val queried =
-            context.contentResolver
-                .query(
-                    document,
-                    arrayOf(DocumentsContract.Document.COLUMN_DISPLAY_NAME),
-                    null,
-                    null,
-                    null,
-                )
-                ?.use { cursor -> if (cursor.moveToFirst()) cursor.getString(0) else null }
-        return queried ?: documentId.substringAfterLast(':').ifEmpty { documentId }
-    }
 }

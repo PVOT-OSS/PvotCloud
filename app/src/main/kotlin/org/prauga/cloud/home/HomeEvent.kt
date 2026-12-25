@@ -18,5 +18,9 @@ sealed interface HomeEvent {
 
     data object RevealPhrase : HomeEvent
 
+    data class AddFolder(val treeUri: String) : HomeEvent
+
+    data class RemoveFolder(val uri: String) : HomeEvent
+
     data object HidePhrase : HomeEvent
 }

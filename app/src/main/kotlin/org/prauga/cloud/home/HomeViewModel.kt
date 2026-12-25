@@ -85,6 +85,9 @@ constructor(
                 )
             HomeEvent.RefreshAccounts -> refreshAccounts()
             HomeEvent.Verify -> verify()
+            is HomeEvent.AddFolder -> viewModelScope.launch { repository.addFolder(event.treeUri) }
+            is HomeEvent.RemoveFolder ->
+                viewModelScope.launch { repository.removeFolder(event.uri) }
             HomeEvent.RevealPhrase -> viewModelScope.launch { phrase.value = phraseStore.load() }
             HomeEvent.HidePhrase -> phrase.value = null
             is HomeEvent.SetSchedule ->

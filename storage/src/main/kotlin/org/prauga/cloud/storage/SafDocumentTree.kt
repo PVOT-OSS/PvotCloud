@@ -4,6 +4,7 @@
 package org.prauga.cloud.storage
 
 import android.content.ContentResolver
+import android.database.Cursor
 import android.net.Uri
 import android.provider.DocumentsContract
 import android.provider.DocumentsContract.Document
@@ -24,6 +25,8 @@ class SafDocumentTree(
                 Document.COLUMN_DOCUMENT_ID,
                 Document.COLUMN_DISPLAY_NAME,
                 Document.COLUMN_MIME_TYPE,
+                Document.COLUMN_SIZE,
+                Document.COLUMN_LAST_MODIFIED,
             )
         val cursor =
             resolver.query(uri, columns, null, null, null)
@@ -33,9 +36,11 @@ class SafDocumentTree(
                 while (it.moveToNext()) {
                     add(
                         DocumentEntry(
-                            it.getString(0),
-                            it.getString(1),
-                            it.getString(2) == Document.MIME_TYPE_DIR,
+                            id = it.getString(0),
+                            name = it.getString(1),
+                            isDirectory = it.getString(2) == Document.MIME_TYPE_DIR,
+                            size = it.longOrZero(Document.COLUMN_SIZE),
+                            lastModified = it.longOrZero(Document.COLUMN_LAST_MODIFIED),
                         )
                     )
                 }
@@ -61,6 +66,10 @@ class SafDocumentTree(
                 ?: throw IOException("cannot write $documentId")
         stream.use { input.copyTo(it) }
     }
+
+    override fun openInput(documentId: String): InputStream =
+        resolver.openInputStream(document(documentId))
+            ?: throw IOException("cannot read $documentId")
 
     override fun read(documentId: String): ByteArray {
         val stream =
@@ -93,4 +102,9 @@ class SafDocumentTree(
     private companion object {
         const val BINARY = "application/octet-stream"
     }
+}
+
+private fun Cursor.longOrZero(column: String): Long {
+    val index = getColumnIndexOrThrow(column)
+    return if (isNull(index)) 0 else getLong(index)
 }

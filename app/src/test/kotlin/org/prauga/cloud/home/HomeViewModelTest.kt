@@ -217,6 +217,10 @@ class HomeViewModelTest {
         override suspend fun setSchedule(schedule: BackupSchedule) {
             schedules += schedule
         }
+
+        override suspend fun addFolder(treeUri: String) = true
+
+        override suspend fun removeFolder(uri: String) = Unit
     }
 
     private class Accounts(private val outcome: RefreshOutcome = RefreshOutcome.UPDATED) :

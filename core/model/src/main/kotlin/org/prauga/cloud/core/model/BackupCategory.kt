@@ -10,5 +10,5 @@ enum class BackupCategory(val available: Boolean) {
     CALENDARS(available = true),
     MESSAGES(available = false),
     APPS(available = true),
-    FOLDERS(available = false),
+    FOLDERS(available = true),
 }

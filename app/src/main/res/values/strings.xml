@@ -39,6 +39,14 @@
     <string name="home_value_not_yet">Not yet</string>
     <string name="home_value_coming_soon">Coming soon</string>
     <string name="home_restore">Restore files</string>
+    <string name="home_folders">Folders</string>
+    <plurals name="home_folders_count">
+        <item quantity="one">%d folder</item>
+        <item quantity="other">%d folders</item>
+    </plurals>
+    <string name="home_folders_remove">Tap to stop backing it up</string>
+    <string name="home_folders_add">Add a folder</string>
+    <string name="home_folders_add_summary">Documents, Downloads, or any folder you choose</string>
     <string name="restore_title">Restore</string>
     <string name="restore_snapshots">Backups</string>
     <string name="restore_no_snapshots">There are no backups here yet.</string>

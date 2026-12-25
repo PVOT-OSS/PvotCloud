@@ -29,9 +29,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.prauga.pvot.coreui.PvotErrorContent
 import com.prauga.pvot.coreui.PvotLoadingContent
 import com.prauga.pvot.coreui.UiState
-import com.prauga.pvot.designsystem.components.PvotBottomSheet
 import com.prauga.pvot.designsystem.components.PvotScreen
-import com.prauga.pvot.designsystem.components.PvotSheetItem
 import com.prauga.pvot.designsystem.components.PvotStatus
 import com.prauga.pvot.designsystem.components.PvotTileGrid
 import com.prauga.pvot.designsystem.components.button.PvotButton
@@ -40,7 +38,6 @@ import com.prauga.pvot.designsystem.theme.PvotSpacing
 import java.time.Instant
 import org.prauga.cloud.R
 import org.prauga.cloud.core.model.BackupOverview
-import org.prauga.cloud.core.model.BackupSchedule
 import org.prauga.cloud.core.model.VerifyOutcome
 import org.prauga.cloud.onboarding.OnboardingFlow
 import org.prauga.cloud.permissions.backupPermissions
@@ -176,12 +173,7 @@ private fun Overview(
             )
         }
         item {
-            SettingsGroup(
-                overview,
-                actions,
-                { onEvent(HomeEvent.SetSchedule(it)) },
-                Modifier.fillMaxWidth(),
-            )
+            SettingsGroup(overview, actions, onEvent, Modifier.fillMaxWidth())
         }
     }
 }
@@ -281,19 +273,9 @@ private fun verifyText(verify: VerifyState, lastVerified: Instant?): String =
 private fun SettingsGroup(
     overview: BackupOverview,
     actions: HomeActions,
-    onSetSchedule: (BackupSchedule) -> Unit,
+    onEvent: (HomeEvent) -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    var choosingSchedule by rememberSaveable { mutableStateOf(false) }
-    ScheduleSheet(
-        visible = choosingSchedule,
-        current = overview.schedule,
-        onChoose = {
-            choosingSchedule = false
-            onSetSchedule(it)
-        },
-        onDismiss = { choosingSchedule = false },
-    )
     PvotListGroup(modifier) {
         item {
             ValueRow(
@@ -303,19 +285,8 @@ private fun SettingsGroup(
                 onClick = if (overview.recoveryPhraseSaved) actions.onChangeLocation else null,
             )
         }
-        item {
-            ValueRow(
-                R.drawable.ic_t_clock,
-                R.string.home_schedule,
-                stringResource(
-                    when (overview.schedule) {
-                        BackupSchedule.DAILY_WHILE_CHARGING -> R.string.home_schedule_daily
-                        BackupSchedule.MANUAL -> R.string.home_schedule_manual
-                    }
-                ),
-                onClick = { choosingSchedule = true },
-            )
-        }
+        item { FoldersRow(overview, onEvent) }
+        item { ScheduleRow(overview, onEvent) }
         item {
             ValueRow(
                 R.drawable.ic_t_puzzle,
@@ -362,46 +333,5 @@ private fun Header(modifier: Modifier = Modifier) {
             fontWeight = FontWeight.SemiBold,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
-    }
-}
-
-@Composable
-private fun ScheduleSheet(
-    visible: Boolean,
-    current: BackupSchedule,
-    onChoose: (BackupSchedule) -> Unit,
-    onDismiss: () -> Unit,
-) {
-    PvotBottomSheet(
-        visible = visible,
-        onDismissRequest = onDismiss,
-        title = stringResource(R.string.home_schedule),
-    ) {
-        BackupSchedule.entries.forEach { schedule ->
-            PvotSheetItem(
-                title =
-                    stringResource(
-                        when (schedule) {
-                            BackupSchedule.DAILY_WHILE_CHARGING -> R.string.home_schedule_daily
-                            BackupSchedule.MANUAL -> R.string.home_schedule_manual
-                        }
-                    ),
-                subtitle =
-                    stringResource(
-                        when (schedule) {
-                            BackupSchedule.DAILY_WHILE_CHARGING ->
-                                R.string.home_schedule_daily_summary
-                            BackupSchedule.MANUAL -> R.string.home_schedule_manual_summary
-                        }
-                    ),
-                icon =
-                    if (schedule == current) {
-                        { Icon(painterResource(R.drawable.ic_t_check), contentDescription = null) }
-                    } else {
-                        null
-                    },
-                onClick = { onChoose(schedule) },
-            )
-        }
     }
 }

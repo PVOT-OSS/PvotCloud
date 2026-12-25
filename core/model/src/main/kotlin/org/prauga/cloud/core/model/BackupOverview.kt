@@ -13,6 +13,7 @@ data class BackupOverview(
     val lastVerified: Instant?,
     val schedule: BackupSchedule,
     val connectedApps: Int,
+    val folders: List<SavedFolder> = emptyList(),
 ) {
 
     companion object {

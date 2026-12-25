@@ -33,6 +33,8 @@ internal abstract class DataModule {
 
     @Binds abstract fun restoreRepository(repository: DefaultRestoreRepository): RestoreRepository
 
+    @Binds abstract fun folderAccess(access: AndroidFolderAccess): FolderAccess
+
     @Binds
     abstract fun cloudAccountRepository(
         repository: DefaultCloudAccountRepository

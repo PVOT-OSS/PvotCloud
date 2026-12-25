@@ -20,6 +20,8 @@ interface DocumentTree {
 
     fun read(documentId: String): ByteArray
 
+    fun openInput(documentId: String): InputStream = read(documentId).inputStream()
+
     fun rename(documentId: String, name: String): String
 
     fun delete(documentId: String)

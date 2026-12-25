@@ -1,0 +1,61 @@
+// SPDX-FileCopyrightText: 2026 Saalim Quadri <danascape@gmail.com>
+// SPDX-License-Identifier: AGPL-3.0-or-later
+
+package org.prauga.cloud.sources.folders
+
+import java.io.InputStream
+import java.time.Instant
+import java.time.OffsetDateTime
+import java.time.ZoneOffset
+import org.prauga.cloud.repo.source.SourceDirectory
+import org.prauga.cloud.repo.source.SourceEntry
+import org.prauga.cloud.repo.source.SourceFile
+import org.prauga.cloud.sources.GeneratedDirectory
+import org.prauga.cloud.storage.DocumentEntry
+import org.prauga.cloud.storage.DocumentTree
+
+/** The folders the user chose, each read through its document tree, under `folders/`. */
+object FolderSource {
+    private const val ROOT_NAME = "folders"
+
+    fun tree(folders: List<Pair<String, DocumentTree>>): SourceDirectory {
+        val taken = mutableSetOf<String>()
+        return GeneratedDirectory(
+            ROOT_NAME,
+            folders.map { (name, tree) ->
+                Folder(unique(name, taken), tree, tree.rootId, OffsetDateTime.now())
+            },
+        )
+    }
+
+    private fun unique(name: String, taken: MutableSet<String>): String {
+        var candidate = name
+        var n = 2
+        while (!taken.add(candidate)) candidate = "$name ($n)".also { n++ }
+        return candidate
+    }
+
+    private fun time(millis: Long): OffsetDateTime =
+        Instant.ofEpochMilli(millis).atOffset(ZoneOffset.UTC)
+
+    private class Folder(
+        override val name: String,
+        private val tree: DocumentTree,
+        private val id: String,
+        override val modTime: OffsetDateTime,
+    ) : SourceDirectory {
+        override fun children(): List<SourceEntry> = tree.children(id).map { entry -> entry(entry) }
+
+        private fun entry(entry: DocumentEntry): SourceEntry =
+            if (entry.isDirectory) Folder(entry.name, tree, entry.id, time(entry.lastModified))
+            else Document(entry, tree)
+    }
+
+    private class Document(private val entry: DocumentEntry, private val tree: DocumentTree) :
+        SourceFile {
+        override val name: String = entry.name
+        override val modTime: OffsetDateTime = time(entry.lastModified)
+
+        override fun open(): InputStream = tree.openInput(entry.id)
+    }
+}

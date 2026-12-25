@@ -4,22 +4,31 @@
 package org.prauga.cloud.core.data
 
 import javax.inject.Inject
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.withContext
+import org.prauga.cloud.core.datastore.BackupFoldersDataSource
 import org.prauga.cloud.core.datastore.BackupSettingsDataSource
 import org.prauga.cloud.core.model.BackupCategory
 import org.prauga.cloud.core.model.BackupLocation
 import org.prauga.cloud.core.model.BackupOverview
 import org.prauga.cloud.core.model.BackupSchedule
 import org.prauga.cloud.core.model.CategoryStatus
+import org.prauga.cloud.core.model.SavedFolder
 import org.prauga.cloud.core.model.SavedLocation
 
 class SettingsBackupStatusRepository
 @Inject
-constructor(private val dataSource: BackupSettingsDataSource) : BackupStatusRepository {
+constructor(
+    private val dataSource: BackupSettingsDataSource,
+    private val folderSource: BackupFoldersDataSource,
+    private val folderAccess: FolderAccess,
+    @IoDispatcher private val ioDispatcher: CoroutineDispatcher,
+) : BackupStatusRepository {
 
     override val overview: Flow<BackupOverview> =
-        dataSource.settings.map { settings ->
+        combine(dataSource.settings, folderSource.folders) { settings, folders ->
             BackupOverview.notSetUp()
                 .copy(
                     location =
@@ -41,8 +50,20 @@ constructor(private val dataSource: BackupSettingsDataSource) : BackupStatusRepo
                     lastVerified = settings.lastVerified,
                     connectedApps = settings.includedApps.size,
                     schedule = settings.schedule,
+                    folders = folders,
                 )
         }
 
     override suspend fun setSchedule(schedule: BackupSchedule) = dataSource.setSchedule(schedule)
+
+    override suspend fun addFolder(treeUri: String): Boolean {
+        val name = withContext(ioDispatcher) { folderAccess.keep(treeUri) } ?: return false
+        folderSource.add(SavedFolder(treeUri, name))
+        return true
+    }
+
+    override suspend fun removeFolder(uri: String) {
+        folderSource.remove(uri)
+        withContext(ioDispatcher) { folderAccess.release(uri) }
+    }
 }

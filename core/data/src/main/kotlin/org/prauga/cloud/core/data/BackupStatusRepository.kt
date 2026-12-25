@@ -11,4 +11,9 @@ interface BackupStatusRepository {
     val overview: Flow<BackupOverview>
 
     suspend fun setSchedule(schedule: BackupSchedule)
+
+    /** Adds the folder at [treeUri] to the backup; false if Android refused access to it. */
+    suspend fun addFolder(treeUri: String): Boolean
+
+    suspend fun removeFolder(uri: String)
 }

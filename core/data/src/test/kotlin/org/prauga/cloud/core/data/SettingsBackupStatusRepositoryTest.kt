@@ -18,6 +18,7 @@ import kotlinx.coroutines.test.runTest
 import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
+import org.prauga.cloud.core.datastore.BackupFoldersDataSource
 import org.prauga.cloud.core.datastore.BackupSettingsDataSource
 import org.prauga.cloud.core.model.BackupCategory
 import org.prauga.cloud.core.model.BackupOutcome
@@ -25,6 +26,7 @@ import org.prauga.cloud.core.model.BackupOverview
 import org.prauga.cloud.core.model.CategoryCount
 import org.prauga.cloud.core.model.IncludedApp
 import org.prauga.cloud.core.model.LastBackup
+import org.prauga.cloud.core.model.SavedFolder
 import org.prauga.cloud.core.model.SavedLocation
 
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -32,16 +34,50 @@ class SettingsBackupStatusRepositoryTest {
 
     @get:Rule val folder = TemporaryFolder()
 
+    private class Folders : FolderAccess {
+        override fun keep(treeUri: String) = "Documents"
+
+        override fun release(treeUri: String) = Unit
+    }
+
+    @Test
+    fun addedFoldersShowInTheOverview() =
+        runTest(UnconfinedTestDispatcher()) {
+            val store =
+                PreferenceDataStoreFactory.create(scope = backgroundScope) {
+                    folder.root.resolve("folders.preferences_pb")
+                }
+            val testSubject =
+                SettingsBackupStatusRepository(
+                    BackupSettingsDataSource(store),
+                    BackupFoldersDataSource(store),
+                    Folders(),
+                    UnconfinedTestDispatcher(testScheduler),
+                )
+
+            testSubject.addFolder("content://tree/docs")
+            assertThat(testSubject.overview.first().folders)
+                .isEqualTo(listOf(SavedFolder("content://tree/docs", "Documents")))
+
+            testSubject.removeFolder("content://tree/docs")
+            assertThat(testSubject.overview.first().folders).isEqualTo(emptyList())
+        }
+
     @Test
     fun overviewFollowsTheSavedSettings() =
         runTest(UnconfinedTestDispatcher()) {
-            val dataSource =
-                BackupSettingsDataSource(
-                    PreferenceDataStoreFactory.create(scope = backgroundScope) {
-                        folder.root.resolve("settings.preferences_pb")
-                    }
+            val store =
+                PreferenceDataStoreFactory.create(scope = backgroundScope) {
+                    folder.root.resolve("settings.preferences_pb")
+                }
+            val dataSource = BackupSettingsDataSource(store)
+            val testSubject =
+                SettingsBackupStatusRepository(
+                    dataSource,
+                    BackupFoldersDataSource(store),
+                    Folders(),
+                    UnconfinedTestDispatcher(testScheduler),
                 )
-            val testSubject = SettingsBackupStatusRepository(dataSource)
             val finished = Instant.parse("2026-11-27T10:00:00Z")
 
             val before = testSubject.overview.first()

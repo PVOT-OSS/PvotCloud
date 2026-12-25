@@ -3,4 +3,10 @@
 
 package org.prauga.cloud.storage
 
-data class DocumentEntry(val id: String, val name: String, val isDirectory: Boolean)
+data class DocumentEntry(
+    val id: String,
+    val name: String,
+    val isDirectory: Boolean,
+    val size: Long = 0,
+    val lastModified: Long = 0,
+)

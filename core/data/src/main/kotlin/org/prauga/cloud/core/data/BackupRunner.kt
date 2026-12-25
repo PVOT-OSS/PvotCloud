@@ -6,6 +6,7 @@ package org.prauga.cloud.core.data
 import android.Manifest
 import android.content.Context
 import android.content.pm.PackageManager
+import android.net.Uri
 import android.os.Build
 import dagger.hilt.android.qualifiers.ApplicationContext
 import java.io.File
@@ -16,6 +17,7 @@ import javax.inject.Inject
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withContext
+import org.prauga.cloud.core.datastore.BackupFoldersDataSource
 import org.prauga.cloud.core.datastore.BackupSettingsDataSource
 import org.prauga.cloud.core.datastore.CloudAccountsDataSource
 import org.prauga.cloud.core.keys.RecoveryPhraseStore
@@ -44,12 +46,15 @@ import org.prauga.cloud.sdk.host.AppResult
 import org.prauga.cloud.sources.MediaStoreSource
 import org.prauga.cloud.sources.calendars.CalendarsSource
 import org.prauga.cloud.sources.contacts.ContactsSource
+import org.prauga.cloud.sources.folders.FolderSource
+import org.prauga.cloud.storage.SafDocumentTree
 
 class BackupRunner
 @Inject
 constructor(
     @ApplicationContext private val context: Context,
     private val settings: BackupSettingsDataSource,
+    private val folders: BackupFoldersDataSource,
     private val phraseStore: RecoveryPhraseStore,
     private val appBackup: AppBackup,
     private val backends: BackupBackends,
@@ -120,6 +125,7 @@ constructor(
             counts[BackupCategory.PHOTOS] = CategoryCount(items.size, items.sumOf { it.size })
         }
         addPersonalData(categories, roots, counts)
+        addFolders(categories, roots, counts)
         val appResults = exportApps(current, roots, counts)
         val totalFiles = counts.values.sumOf { it.items }
         val totalBytes = counts.values.sumOf { it.bytes }
@@ -163,6 +169,22 @@ constructor(
                 counts[BackupCategory.CALENDARS] = CategoryCount(calendars.sumOf { it.events }, 0)
             }
         }
+    }
+
+    private suspend fun addFolders(
+        categories: Set<BackupCategory>,
+        roots: MutableList<SourceEntry>,
+        counts: MutableMap<BackupCategory, CategoryCount>,
+    ) {
+        val chosen = folders.folders.first()
+        if (BackupCategory.FOLDERS !in categories || chosen.isEmpty()) return
+        roots +=
+            FolderSource.tree(
+                chosen.map {
+                    it.name to SafDocumentTree(context.contentResolver, Uri.parse(it.uri))
+                }
+            )
+        counts[BackupCategory.FOLDERS] = CategoryCount(chosen.size, 0)
     }
 
     private fun granted(permission: String) =

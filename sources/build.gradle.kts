@@ -8,4 +8,5 @@ android { namespace = "org.prauga.cloud.sources" }
 dependencies {
     api(project(":repo"))
     implementation(project(":calendars"))
+    api(project(":storage"))
 }
