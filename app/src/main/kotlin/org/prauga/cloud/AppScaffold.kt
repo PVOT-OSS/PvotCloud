@@ -22,6 +22,7 @@ import org.prauga.cloud.account.AccountScreen
 import org.prauga.cloud.account.SignInScreen
 import org.prauga.cloud.apps.AppsScreen
 import org.prauga.cloud.home.HomeScreen
+import org.prauga.cloud.restore.RestoreScreen
 
 @Composable
 fun AppScaffold(addAccount: Boolean, onShowAddAccount: () -> Unit, modifier: Modifier = Modifier) {
@@ -49,6 +50,7 @@ fun AppScaffold(addAccount: Boolean, onShowAddAccount: () -> Unit, modifier: Mod
                 Destination.HOME ->
                     HomeScreen(
                         onOpenApps = { destination = Destination.APPS },
+                        onOpenRestore = { destination = Destination.RESTORE },
                         onAddAccount = { destination = Destination.SIGN_IN },
                         onOpenAccount = { id ->
                             accountId = id
@@ -56,6 +58,7 @@ fun AppScaffold(addAccount: Boolean, onShowAddAccount: () -> Unit, modifier: Mod
                         },
                     )
                 Destination.APPS -> AppsScreen(onBack = home)
+                Destination.RESTORE -> RestoreScreen(onBack = home)
                 Destination.SIGN_IN -> SignInScreen(onBack = home, onSignedIn = home)
                 Destination.ACCOUNT ->
                     accountId?.let { id ->
@@ -73,6 +76,7 @@ fun AppScaffold(addAccount: Boolean, onShowAddAccount: () -> Unit, modifier: Mod
 private enum class Destination {
     HOME,
     APPS,
+    RESTORE,
     SIGN_IN,
     ACCOUNT,
 }

@@ -38,6 +38,31 @@
     <string name="home_value_none">None</string>
     <string name="home_value_not_yet">Not yet</string>
     <string name="home_value_coming_soon">Coming soon</string>
+    <string name="home_restore">Restore files</string>
+    <string name="restore_title">Restore</string>
+    <string name="restore_snapshots">Backups</string>
+    <string name="restore_no_snapshots">There are no backups here yet.</string>
+    <string name="restore_empty_folder">This folder is empty.</string>
+    <string name="restore_only_apps">This backup holds only app data. Apps get it back from Apps using Pvot Cloud.</string>
+    <string name="restore_failed_title">Couldn\'t open the backup</string>
+    <string name="restore_failed_not_set_up">Set up backups first.</string>
+    <string name="restore_failed_phrase">Your recovery phrase doesn\'t open this backup.</string>
+    <string name="restore_failed_unreachable">The backup location can\'t be reached. Check the drive or your connection.</string>
+    <plurals name="restore_action">
+        <item quantity="one">Restore %d item</item>
+        <item quantity="other">Restore %d items</item>
+    </plurals>
+    <plurals name="restore_restoring">
+        <item quantity="one">Restored %d file…</item>
+        <item quantity="other">Restored %d files…</item>
+    </plurals>
+    <string name="restore_done_title">Restore finished</string>
+    <plurals name="restore_done">
+        <item quantity="one">%d file was restored to the folder you chose.</item>
+        <item quantity="other">%d files were restored to the folder you chose.</item>
+    </plurals>
+    <string name="restore_done_with_failures">%1$d files were restored, and %2$d couldn\'t be.</string>
+    <string name="restore_ok">OK</string>
     <string name="home_value_show">Show</string>
     <string name="home_phrase_check_title">Show your recovery phrase</string>
     <string name="home_phrase_title">Your recovery phrase</string>

@@ -49,6 +49,7 @@ import org.prauga.cloud.permissions.rememberPermissionRequest
 @Composable
 fun HomeScreen(
     onOpenApps: () -> Unit,
+    onOpenRestore: () -> Unit,
     onAddAccount: () -> Unit,
     onOpenAccount: (String) -> Unit,
     modifier: Modifier = Modifier,
@@ -72,6 +73,7 @@ fun HomeScreen(
         actions =
             HomeActions(
                 onOpenApps = onOpenApps,
+                onOpenRestore = onOpenRestore,
                 onAddAccount = onAddAccount,
                 onOpenAccount = onOpenAccount,
                 onChangeLocation = { moving = true },
@@ -163,6 +165,7 @@ private fun Overview(
                 data,
                 { onEvent(HomeEvent.Verify) },
                 actions.onRevealPhrase,
+                actions.onOpenRestore,
                 Modifier.fillMaxWidth(),
             )
         }
@@ -209,6 +212,7 @@ private fun SecurityGroup(
     data: HomeData,
     onVerify: () -> Unit,
     onRevealPhrase: () -> Unit,
+    onOpenRestore: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val overview = data.overview
@@ -232,6 +236,16 @@ private fun SecurityGroup(
                 verifyText(data.verify, overview.lastVerified),
                 onClick = if (setUp && !data.verify.running) onVerify else null,
             )
+        }
+        if (overview.lastBackup != null) {
+            item {
+                ValueRow(
+                    R.drawable.ic_t_restore,
+                    R.string.home_restore,
+                    "",
+                    onClick = onOpenRestore,
+                )
+            }
         }
         item {
             ValueRow(

@@ -31,6 +31,8 @@ internal abstract class DataModule {
 
     @Binds abstract fun backupVerification(verifier: BackupVerifier): BackupVerification
 
+    @Binds abstract fun restoreRepository(repository: DefaultRestoreRepository): RestoreRepository
+
     @Binds
     abstract fun cloudAccountRepository(
         repository: DefaultCloudAccountRepository
