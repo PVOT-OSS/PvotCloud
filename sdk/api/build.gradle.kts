@@ -8,7 +8,7 @@ plugins {
 
 group = "org.prauga.cloud"
 
-version = "0.1.0"
+version = providers.gradleProperty("pvot.sdkVersion").get()
 
 android {
     publishing { singleVariant("release") { withSourcesJar() } }
@@ -41,6 +41,14 @@ publishing {
                         url.set("https://www.apache.org/licenses/LICENSE-2.0")
                     }
                 }
+            }
+        }
+    }
+    providers.gradleProperty("releaseRepo").orNull?.let { path ->
+        repositories {
+            maven {
+                name = "release"
+                url = uri(path)
             }
         }
     }
