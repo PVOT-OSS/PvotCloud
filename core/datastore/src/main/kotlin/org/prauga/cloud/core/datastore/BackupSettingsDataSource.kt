@@ -119,6 +119,9 @@ class BackupSettingsDataSource @Inject constructor(private val dataStore: DataSt
             val detail = record.detail
             if (detail == null) preferences.remove(appDetailKey(record.packageName))
             else preferences[appDetailKey(record.packageName)] = detail
+            val bytes = record.bytes
+            if (bytes == null) preferences.remove(appBytesKey(record.packageName))
+            else preferences[appBytesKey(record.packageName)] = bytes
         }
     }
 
@@ -156,6 +159,7 @@ class BackupSettingsDataSource @Inject constructor(private val dataStore: DataSt
                         Instant.ofEpochMilli(at),
                         outcome,
                         preferences[appDetailKey(packageName)],
+                        preferences[appBytesKey(packageName)],
                     )
             }
             .associateBy { it.packageName }
@@ -183,6 +187,8 @@ class BackupSettingsDataSource @Inject constructor(private val dataStore: DataSt
         fun appOutcomeKey(packageName: String) = stringPreferencesKey("app_outcome_$packageName")
 
         fun appDetailKey(packageName: String) = stringPreferencesKey("app_detail_$packageName")
+
+        fun appBytesKey(packageName: String) = longPreferencesKey("app_bytes_$packageName")
 
         fun itemsKey(category: BackupCategory) =
             intPreferencesKey("items_${category.name.lowercase()}")

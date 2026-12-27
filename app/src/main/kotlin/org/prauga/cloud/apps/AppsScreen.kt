@@ -7,6 +7,7 @@ import android.app.Activity
 import android.content.ActivityNotFoundException
 import android.content.Intent
 import android.text.format.DateUtils
+import android.text.format.Formatter
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -22,6 +23,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
@@ -156,7 +158,17 @@ private fun status(app: ConnectedApp): String {
     return when {
         !app.included -> stringResource(R.string.apps_not_included)
         last == null -> stringResource(R.string.apps_waiting)
-        last.outcome == BackupOutcome.SUCCESS -> backedUp(last.finishedAt.toEpochMilli())
+        last.outcome == BackupOutcome.SUCCESS -> {
+            val bytes = last.bytes
+            val time = backedUp(last.finishedAt.toEpochMilli())
+            if (bytes == null || bytes <= 0) time
+            else
+                stringResource(
+                    R.string.apps_backed_up_size,
+                    time,
+                    Formatter.formatShortFileSize(LocalContext.current, bytes),
+                )
+        }
         last.outcome == BackupOutcome.SKIPPED ->
             stringResource(R.string.apps_skipped_because, detail.orEmpty())
         detail != null -> stringResource(R.string.apps_failed_because, detail)

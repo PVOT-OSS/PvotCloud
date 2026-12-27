@@ -238,6 +238,7 @@ constructor(
                             else -> BackupOutcome.FAILED
                         },
                     detail = app.detail,
+                    bytes = app.bytes.takeIf { app.code == ResultCode.OK },
                 )
             )
         }

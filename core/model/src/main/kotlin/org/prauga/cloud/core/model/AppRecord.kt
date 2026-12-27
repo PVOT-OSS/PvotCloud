@@ -10,4 +10,5 @@ data class AppRecord(
     val finishedAt: Instant,
     val outcome: BackupOutcome,
     val detail: String? = null,
+    val bytes: Long? = null,
 )

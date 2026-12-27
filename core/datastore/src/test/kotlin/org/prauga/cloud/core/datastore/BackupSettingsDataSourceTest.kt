@@ -122,7 +122,9 @@ class BackupSettingsDataSourceTest {
             testSubject.include(IncludedApp("org.example.vault", "cd34"))
             testSubject.include(IncludedApp("org.example.notes", "ef56"))
             testSubject.exclude("org.example.vault")
-            testSubject.recordApp(AppRecord("org.example.notes", finished, BackupOutcome.SUCCESS))
+            testSubject.recordApp(
+                AppRecord("org.example.notes", finished, BackupOutcome.SUCCESS, bytes = 2048)
+            )
             testSubject.recordApp(
                 AppRecord("org.example.vault", finished, BackupOutcome.FAILED, "the app stopped")
             )
@@ -131,7 +133,9 @@ class BackupSettingsDataSourceTest {
             assertThat(settings.includedApps)
                 .isEqualTo(setOf(IncludedApp("org.example.notes", "ef56")))
             assertThat(settings.appRecords["org.example.notes"])
-                .isEqualTo(AppRecord("org.example.notes", finished, BackupOutcome.SUCCESS))
+                .isEqualTo(
+                    AppRecord("org.example.notes", finished, BackupOutcome.SUCCESS, bytes = 2048)
+                )
             assertThat(settings.appRecords["org.example.vault"]?.detail)
                 .isEqualTo("the app stopped")
         }
