@@ -7,7 +7,6 @@ import android.content.ActivityNotFoundException
 import android.content.Context
 import android.text.format.Formatter
 import android.widget.Toast
-import androidx.activity.compose.BackHandler
 import androidx.annotation.DrawableRes
 import androidx.browser.customtabs.CustomTabsIntent
 import androidx.compose.foundation.layout.Arrangement
@@ -83,7 +82,6 @@ fun AccountScreen(
             }
         }
     }
-    BackHandler(onBack = onBack)
     AccountContent(
         state = state,
         onBack = onBack,

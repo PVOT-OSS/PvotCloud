@@ -11,27 +11,42 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.unit.Dp
+import androidx.lifecycle.viewmodel.navigation3.rememberViewModelStoreNavEntryDecorator
+import androidx.navigation3.runtime.NavBackStack
+import androidx.navigation3.runtime.NavKey
+import androidx.navigation3.runtime.entryProvider
+import androidx.navigation3.runtime.rememberNavBackStack
+import androidx.navigation3.runtime.rememberSaveableStateHolderNavEntryDecorator
+import androidx.navigation3.ui.NavDisplay
+import com.prauga.pvot.designsystem.motion.PvotPageTransitions
+import kotlinx.serialization.Serializable
 import org.prauga.cloud.account.AccountScreen
 import org.prauga.cloud.account.SignInScreen
 import org.prauga.cloud.apps.AppsScreen
 import org.prauga.cloud.home.HomeScreen
 import org.prauga.cloud.restore.RestoreScreen
 
+@Serializable private data object Home : NavKey
+
+@Serializable private data object Apps : NavKey
+
+@Serializable private data object Restore : NavKey
+
+@Serializable private data object SignIn : NavKey
+
+@Serializable private data class Account(val id: String) : NavKey
+
 @Composable
 fun AppScaffold(addAccount: Boolean, onShowAddAccount: () -> Unit, modifier: Modifier = Modifier) {
-    var destination by rememberSaveable { mutableStateOf(Destination.HOME) }
-    var accountId by rememberSaveable { mutableStateOf<String?>(null) }
-    val home = { destination = Destination.HOME }
+    val backStack = rememberNavBackStack(Home)
+    val back: () -> Unit = { if (backStack.size > 1) backStack.removeAt(backStack.lastIndex) }
     LaunchedEffect(addAccount) {
         if (addAccount) {
-            destination = Destination.SIGN_IN
+            if (backStack.lastOrNull() != SignIn) backStack.add(SignIn)
             onShowAddAccount()
         }
     }
@@ -40,44 +55,66 @@ fun AppScaffold(addAccount: Boolean, onShowAddAccount: () -> Unit, modifier: Mod
         containerColor = Color.Transparent,
         contentColor = MaterialTheme.colorScheme.onBackground,
     ) { padding ->
-        Box(
-            Modifier.fillMaxSize()
-                .background(MaterialTheme.colorScheme.background)
-                .padding(top = padding.calculateTopPadding()),
-            contentAlignment = Alignment.Center,
-        ) {
-            when (destination) {
-                Destination.HOME ->
-                    HomeScreen(
-                        onOpenApps = { destination = Destination.APPS },
-                        onOpenRestore = { destination = Destination.RESTORE },
-                        onAddAccount = { destination = Destination.SIGN_IN },
-                        onOpenAccount = { id ->
-                            accountId = id
-                            destination = Destination.ACCOUNT
-                        },
-                    )
-                Destination.APPS -> AppsScreen(onBack = home)
-                Destination.RESTORE ->
-                    RestoreScreen(onBack = home, onOpenApps = { destination = Destination.APPS })
-                Destination.SIGN_IN -> SignInScreen(onBack = home, onSignedIn = home)
-                Destination.ACCOUNT ->
-                    accountId?.let { id ->
-                        AccountScreen(
-                            accountId = id,
-                            onBack = home,
-                            onSignInAgain = { destination = Destination.SIGN_IN },
-                        )
-                    } ?: home()
-            }
-        }
+        NavDisplay(
+            backStack = backStack,
+            onBack = back,
+            modifier = Modifier.fillMaxSize(),
+            transitionSpec = { PvotPageTransitions.push() },
+            popTransitionSpec = { PvotPageTransitions.pop() },
+            predictivePopTransitionSpec = { PvotPageTransitions.pop() },
+            entryDecorators =
+                listOf(
+                    rememberSaveableStateHolderNavEntryDecorator(),
+                    rememberViewModelStoreNavEntryDecorator(),
+                ),
+            entryProvider = pages(backStack, back, padding.calculateTopPadding()),
+        )
     }
 }
 
-private enum class Destination {
-    HOME,
-    APPS,
-    RESTORE,
-    SIGN_IN,
-    ACCOUNT,
+private fun pages(backStack: NavBackStack<NavKey>, back: () -> Unit, top: Dp) =
+    entryProvider<NavKey> {
+        entry<Home> {
+            Page(top) {
+                HomeScreen(
+                    onOpenApps = { backStack.add(Apps) },
+                    onOpenRestore = { backStack.add(Restore) },
+                    onAddAccount = { backStack.add(SignIn) },
+                    onOpenAccount = { id -> backStack.add(Account(id)) },
+                )
+            }
+        }
+        entry<Apps> {
+            Page(top) { AppsScreen(onBack = back) }
+        }
+        entry<Restore> {
+            Page(top) {
+                RestoreScreen(onBack = back, onOpenApps = { backStack.add(Apps) })
+            }
+        }
+        entry<SignIn> {
+            Page(top) {
+                SignInScreen(onBack = back, onSignedIn = back)
+            }
+        }
+        entry<Account> { key ->
+            Page(top) {
+                AccountScreen(
+                    accountId = key.id,
+                    onBack = back,
+                    onSignInAgain = { backStack.add(SignIn) },
+                )
+            }
+        }
+    }
+
+/** A page of the back stack: opaque, so a page sliding over another hides it. */
+@Composable
+private fun Page(top: Dp, content: @Composable () -> Unit) {
+    Box(
+        Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).padding(top = top),
+        contentAlignment = Alignment.Center,
+    ) {
+        content()
+    }
 }

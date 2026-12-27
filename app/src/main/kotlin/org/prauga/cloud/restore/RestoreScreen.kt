@@ -59,7 +59,7 @@ fun RestoreScreen(
         if (state.snapshot == null && !state.restoring) onBack()
         else viewModel.onEvent(RestoreEvent.Back)
     }
-    BackHandler(onBack = back)
+    BackHandler(enabled = state.snapshot != null || state.restoring, onBack = back)
     val pickTarget =
         rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri ->
             if (uri != null) viewModel.onEvent(RestoreEvent.RestoreTo(uri.toString()))

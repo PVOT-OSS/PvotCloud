@@ -8,7 +8,6 @@ import android.content.ActivityNotFoundException
 import android.content.Intent
 import android.text.format.DateUtils
 import android.text.format.Formatter
-import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Column
@@ -83,7 +82,6 @@ fun AppsScreen(
         viewModel.onEvent(AppsEvent.Refresh)
         onPauseOrDispose {}
     }
-    BackHandler(onBack = onBack)
     AppsContent(state, viewModel::onEvent, onBack, modifier)
 }
 
