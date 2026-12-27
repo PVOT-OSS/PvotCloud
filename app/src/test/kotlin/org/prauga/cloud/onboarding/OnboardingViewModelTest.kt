@@ -14,6 +14,7 @@ import assertk.assertions.isTrue
 import kotlin.random.Random
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
@@ -69,8 +70,11 @@ class OnboardingViewModelTest {
         val backups = mutableMapOf<String, List<String>>()
         var reachable = true
 
+        var slowCheck = false
+
         override suspend fun findBackup(location: SavedLocation): BackupCheck =
             when {
+                slowCheck -> awaitCancellation()
                 !reachable -> BackupCheck.UNREACHABLE
                 location.key in backups -> BackupCheck.FOUND
                 else -> BackupCheck.NONE
@@ -179,6 +183,40 @@ class OnboardingViewModelTest {
         assertThat(state.step).isEqualTo(OnboardingStep.EXISTING)
 
         testSubject.onEvent(OnboardingEvent.Close)
+
+        assertThat(setup.stored.value.location).isEqualTo(old)
+    }
+
+    @Test
+    fun movingToACloudWhoseSeparateFolderHasAnotherPhrase_thenClosing_putsTheOldLocationBack() {
+        store.saved = RecoveryPhrase.generate()
+        setup.backups["acc/Pvot Cloud"] = RecoveryPhrase.generate()
+        setup.backups["acc/Pvot Cloud (Phone)"] = RecoveryPhrase.generate()
+        val old = SavedLocation.Folder("old", "Old")
+        setup.stored.value = BackupSettings(location = old, phraseConfirmed = true)
+        testSubject.onEvent(OnboardingEvent.StartMove)
+        testSubject.onEvent(OnboardingEvent.CloudPicked("acc"))
+        assertThat(state.step).isEqualTo(OnboardingStep.EXISTING)
+        testSubject.onEvent(OnboardingEvent.StartSeparateBackup)
+
+        testSubject.onEvent(OnboardingEvent.Close)
+
+        assertThat(setup.stored.value.location).isEqualTo(old)
+    }
+
+    @Test
+    fun closingAMoveWhileTheCheckRuns_putsTheOldLocationBack() {
+        store.saved = RecoveryPhrase.generate()
+        setup.backups["acc/Pvot Cloud"] = RecoveryPhrase.generate()
+        setup.slowCheck = true
+        val old = SavedLocation.Folder("old", "Old")
+        setup.stored.value = BackupSettings(location = old, phraseConfirmed = true)
+        testSubject.onEvent(OnboardingEvent.StartMove)
+        testSubject.onEvent(OnboardingEvent.CloudPicked("acc"))
+        assertThat(state.busy).isTrue()
+
+        testSubject.onEvent(OnboardingEvent.Close)
+        setup.slowCheck = false
 
         assertThat(setup.stored.value.location).isEqualTo(old)
     }

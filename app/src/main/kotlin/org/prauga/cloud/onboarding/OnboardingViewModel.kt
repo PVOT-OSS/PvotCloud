@@ -9,6 +9,8 @@ import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
 import javax.inject.Inject
 import kotlin.random.Random
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -43,6 +45,9 @@ internal constructor(
     ) : this(setup, phraseStore, accounts, Random.Default)
 
     private val mutableState = MutableStateFlow(OnboardingUiState())
+
+    // The location check under way, so closing a move can stop it before putting the old one back.
+    private var checking: Job? = null
     private val clouds =
         accounts.accounts.map { list ->
             list.map {
@@ -117,7 +122,7 @@ internal constructor(
                 val chosen = mutableState.value.chosen as? SavedLocation.Cloud ?: return
                 val location = chosen.copy(folder = event.folder)
                 mutableState.update { it.copy(busy = true) }
-                viewModelScope.launch {
+                checking = viewModelScope.launch {
                     setup.useLocation(location)
                     arrive(location)
                 }
@@ -133,7 +138,7 @@ internal constructor(
 
     private fun choose(pick: suspend () -> SavedLocation?) {
         mutableState.update { it.copy(busy = true, locationFailed = false) }
-        viewModelScope.launch {
+        checking = viewModelScope.launch {
             val location = pick()
             if (location == null) {
                 mutableState.update { it.copy(busy = false, locationFailed = true) }
@@ -158,8 +163,15 @@ internal constructor(
                         )
                 }
             !current.moving || current.step == OnboardingStep.DONE || previous == null -> Unit
-            current.chosen != null && current.chosen != previous ->
-                viewModelScope.launch { setup.useLocation(previous) }
+            // A pick is saved before its check ends, so put the old location back either way.
+            else -> {
+                val running = checking
+                viewModelScope.launch {
+                    running?.cancelAndJoin()
+                    setup.useLocation(previous)
+                    mutableState.update { it.copy(busy = false) }
+                }
+            }
         }
     }
 
@@ -208,7 +220,7 @@ internal constructor(
     // An account can hold the shared backup and phones' own; a new phone picks which to restore.
     private fun pickCloud(accountId: String) {
         mutableState.update { it.copy(busy = true, locationFailed = false) }
-        viewModelScope.launch {
+        checking = viewModelScope.launch {
             val location = setup.chooseCloud(accountId) as? SavedLocation.Cloud
             val backups =
                 if (location == null || mutableState.value.moving) emptyList()
@@ -234,7 +246,7 @@ internal constructor(
     private fun startSeparateBackup() {
         val chosen = mutableState.value.chosen as? SavedLocation.Cloud ?: return
         mutableState.update { it.copy(busy = true) }
-        viewModelScope.launch { arrive(setup.chooseSeparateBackup(chosen)) }
+        checking = viewModelScope.launch { arrive(setup.chooseSeparateBackup(chosen)) }
     }
 
     private fun submitPhrase() {

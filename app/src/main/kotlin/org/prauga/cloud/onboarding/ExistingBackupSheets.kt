@@ -45,14 +45,20 @@ internal fun ExistingBackupSheet(
         secondaryActionLabel =
             if (cloud) stringResource(R.string.onboarding_existing_separate) else null,
         onSecondaryAction =
-            if (cloud) {
+            if (cloud && !state.busy) {
                 { onEvent(OnboardingEvent.StartSeparateBackup) }
             } else {
                 null
             },
         onDismissRequest = onClose,
         modifier = modifier,
-    )
+    ) {
+        when {
+            state.busy -> Notice(stringResource(R.string.onboarding_checking), error = false)
+            state.locationFailed ->
+                Notice(stringResource(R.string.onboarding_location_failed), error = true)
+        }
+    }
 }
 
 /** The account holds several backups: pick the one to restore, or start this phone's own. */
