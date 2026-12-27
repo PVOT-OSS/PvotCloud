@@ -9,10 +9,12 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import assertk.assertFailure
 import assertk.assertThat
+import assertk.assertions.contains
 import assertk.assertions.containsExactly
 import assertk.assertions.isEqualTo
 import assertk.assertions.isFalse
 import assertk.assertions.isInstanceOf
+import assertk.assertions.isTrue
 import java.io.ByteArrayInputStream
 import java.io.ByteArrayOutputStream
 import java.io.File
@@ -21,6 +23,7 @@ import org.junit.After
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
+import org.prauga.cloud.sdk.agent.test.R
 
 @RunWith(AndroidJUnit4::class)
 class AppDataArchiveTest {
@@ -30,6 +33,9 @@ class AppDataArchiveTest {
     private val extra = File(context.dataDir, "app_extra/state.bin")
     private val cache = File(context.cacheDir, "thumb.bin")
     private val noBackup = File(context.noBackupFilesDir, "token")
+    private val device = context.createDeviceProtectedStorageContext()
+    private val alarms = File(device.filesDir, "alarms.txt")
+    private val secret = File(context.filesDir, "notes/secret.txt")
 
     @Before
     fun setUp() {
@@ -42,6 +48,9 @@ class AppDataArchiveTest {
         cache.writeBytes(byteArrayOf(9))
         noBackup.parentFile?.mkdirs()
         noBackup.writeText("device-only")
+        alarms.parentFile?.mkdirs()
+        alarms.writeText("07:00")
+        secret.writeText("hunter2")
         context
             .getSharedPreferences("prefs", Context.MODE_PRIVATE)
             .edit()
@@ -61,11 +70,11 @@ class AppDataArchiveTest {
 
     @Test
     fun everythingRestoresFilesPreferencesAndDatabases() {
-        val archive = export(AppDataSpec.Everything)
+        val archive = export(AppDataSpec.Everything())
         wipe()
 
         val replacedPreferences =
-            AppDataArchive(context, AppDataSpec.Everything).import(ByteArrayInputStream(archive))
+            AppDataArchive(context, AppDataSpec.Everything()).import(ByteArrayInputStream(archive))
 
         assertThat(replacedPreferences).isEqualTo(true)
         assertThat(notes.readText()).isEqualTo("milk, eggs")
@@ -77,10 +86,38 @@ class AppDataArchiveTest {
 
     @Test
     fun everythingLeavesOutCacheAndNoBackup() {
-        val paths = paths(export(AppDataSpec.Everything))
+        val paths = paths(export(AppDataSpec.Everything()))
 
         assertThat(paths.any { it.contains("thumb.bin") || it.contains("token") }).isFalse()
         assertThat(paths.any { it.endsWith("-wal") || it.endsWith("-shm") }).isFalse()
+    }
+
+    @Test
+    fun everythingRestoresDeviceProtectedStorage() {
+        val archive = export(AppDataSpec.Everything())
+        wipe()
+
+        AppDataArchive(context, AppDataSpec.Everything()).import(ByteArrayInputStream(archive))
+
+        assertThat(paths(archive)).contains("de/files/alarms.txt")
+        assertThat(alarms.readText()).isEqualTo("07:00")
+    }
+
+    @Test
+    fun androidBackupRulesLimitWhatEverythingExports() {
+        val paths = paths(export(AppDataSpec.Everything(R.xml.test_backup_rules)))
+
+        assertThat(paths).containsExactly("file/notes/today.txt", "de/files/alarms.txt")
+    }
+
+    @Test
+    fun parsingReadsOnlyTheCloudBackupRules() {
+        val parser = context.resources.getXml(R.xml.test_backup_rules)
+        val rules = parser.use { BackupRules.parse(it) }
+
+        assertThat(rules.keeps("file", "notes/today.txt")).isTrue()
+        assertThat(rules.keeps("file", "notes/secret.txt")).isFalse()
+        assertThat(rules.keeps("db", "ledger.db")).isFalse()
     }
 
     @Test
@@ -88,7 +125,8 @@ class AppDataArchiveTest {
         val paths =
             paths(export(AppDataSpec.Selected(listOf("ledger.db"), emptyList(), listOf("notes"))))
 
-        assertThat(paths).containsExactly("db/ledger.db", "file/notes/today.txt")
+        assertThat(paths)
+            .containsExactly("db/ledger.db", "file/notes/secret.txt", "file/notes/today.txt")
     }
 
     @Test
@@ -96,7 +134,7 @@ class AppDataArchiveTest {
         val archive = export(AppDataSpec.Selected(listOf("ledger.db"), emptyList(), emptyList()))
 
         val replacedPreferences =
-            AppDataArchive(context, AppDataSpec.Everything).import(ByteArrayInputStream(archive))
+            AppDataArchive(context, AppDataSpec.Everything()).import(ByteArrayInputStream(archive))
 
         assertThat(replacedPreferences).isFalse()
     }
@@ -110,7 +148,7 @@ class AppDataArchiveTest {
         }
 
         assertFailure {
-            AppDataArchive(context, AppDataSpec.Everything)
+            AppDataArchive(context, AppDataSpec.Everything())
                 .import(ByteArrayInputStream(out.toByteArray()))
         }
             .isInstanceOf<IOException>()
@@ -146,6 +184,7 @@ class AppDataArchiveTest {
                 File(context.dataDir, "app_extra"),
                 context.cacheDir,
                 context.noBackupFilesDir,
+                device.filesDir,
             )
             .forEach { it.deleteRecursively() }
         context.deleteDatabase("ledger.db")

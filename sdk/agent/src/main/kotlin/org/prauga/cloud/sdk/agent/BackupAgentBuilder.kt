@@ -15,6 +15,7 @@ class BackupAgentBuilder internal constructor() {
     var needsRestart: Boolean = true
 
     private var everything = false
+    private var rules = 0
     private val databases = mutableListOf<String>()
     private val sharedPreferences = mutableListOf<String>()
     private val files = mutableListOf<String>()
@@ -25,6 +26,14 @@ class BackupAgentBuilder internal constructor() {
 
     fun everything() {
         everything = true
+    }
+
+    /**
+     * The Android backup rules (an `R.xml` resource) to apply to [everything], if they aren't in
+     * `res/xml/data_extraction_rules.xml` or `res/xml/backup_rules.xml`.
+     */
+    fun rules(resource: Int) {
+        rules = resource
     }
 
     fun database(name: String) {
@@ -72,7 +81,7 @@ class BackupAgentBuilder internal constructor() {
             databases.isNotEmpty() || sharedPreferences.isNotEmpty() || files.isNotEmpty()
         val appData =
             when {
-                everything -> AppDataSpec.Everything
+                everything -> AppDataSpec.Everything(rules)
                 selected ->
                     AppDataSpec.Selected(
                         databases.toList(),

@@ -56,7 +56,7 @@ class BackupAgentBuilderTest {
             database("ledger.db")
         }
 
-        assertThat(testSubject.appData).isEqualTo(AppDataSpec.Everything)
+        assertThat(testSubject.appData).isEqualTo(AppDataSpec.Everything())
     }
 
     @Test

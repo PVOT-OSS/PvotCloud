@@ -11,7 +11,6 @@ import java.io.File
 import java.io.IOException
 import java.io.InputStream
 import java.io.OutputStream
-import java.nio.file.Files
 
 internal class AppDataArchive(private val context: Context, private val spec: AppDataSpec) {
 
@@ -23,6 +22,7 @@ internal class AppDataArchive(private val context: Context, private val spec: Ap
             SHARED_PREFS to File(dataDir, SHARED_PREFS_DIR),
             ROOT to dataDir,
             EXTERNAL to context.getExternalFilesDir(null),
+            DEVICE to context.createDeviceProtectedStorageContext().dataDir,
         )
 
     fun estimateBytes(): Long = entries().sumOf { it.file.length() }
@@ -30,7 +30,8 @@ internal class AppDataArchive(private val context: Context, private val spec: Ap
     fun export(out: OutputStream) {
         val writer = TarWriter(out)
         for (entry in entries()) {
-            val source = if (entry.domain == DATABASE) consistentCopy(entry.file) else entry.file
+            val source =
+                if (isDatabase(entry.domain, entry.path)) consistentCopy(entry.file) else entry.file
             try {
                 source.inputStream().use {
                     writer.file(
@@ -56,7 +57,7 @@ internal class AppDataArchive(private val context: Context, private val spec: Ap
             target.parentFile?.mkdirs()
             val partial = File(target.parentFile, ".${target.name}.$PARTIAL")
             partial.outputStream().use { reader.content().copyTo(it) }
-            if (entry.path.startsWith("$DATABASE/")) {
+            if (isDatabase(domainOf(entry.path), entry.path.substringAfter('/'))) {
                 JOURNALS.forEach { File(target.path + it).delete() }
             }
             if (!partial.renameTo(target)) throw IOException("could not replace ${entry.path}")
@@ -73,29 +74,41 @@ internal class AppDataArchive(private val context: Context, private val spec: Ap
         val target = File(root, rest).canonicalFile
         val inside = rest.isNotEmpty() && target.path.startsWith(root.path + File.separator)
         val top = if (inside) target.relativeTo(root).path.substringBefore(File.separator) else ""
-        if (!inside || (domain == ROOT && top in ROOT_EXCLUDED))
-            throw IOException("unsafe path $path")
+        val excluded =
+            (domain == ROOT && top in ROOT_EXCLUDED) || (domain == DEVICE && top in DEVICE_EXCLUDED)
+        if (!inside || excluded) throw IOException("unsafe path $path")
         return target
     }
 
     private fun entries(): List<ArchiveEntry> =
         when (spec) {
-            AppDataSpec.Everything -> everything()
+            is AppDataSpec.Everything -> {
+                val rules = AndroidBackupRules.load(context, spec.rules)
+                everything().filter { rules.keeps(it.domain, it.path) }
+            }
             is AppDataSpec.Selected -> selected(spec)
         }
 
     private fun everything(): List<ArchiveEntry> = buildList {
-        addAll(walk(FILE, context.filesDir))
+        addAll(ArchiveFiles.walk(FILE, context.filesDir))
         addAll(databases())
-        addAll(walk(SHARED_PREFS, File(dataDir, SHARED_PREFS_DIR)))
+        addAll(ArchiveFiles.walk(SHARED_PREFS, File(dataDir, SHARED_PREFS_DIR)))
         dataDir
             .listFiles()
             .orEmpty()
             .filter { it.isDirectory && it.name !in ROOT_EXCLUDED }
             .sortedBy { it.name }
-            .forEach { dir -> addAll(walk(ROOT, dir, dir.name)) }
-        context.getExternalFilesDir(null)?.let { addAll(walk(EXTERNAL, it)) }
+            .forEach { dir -> addAll(ArchiveFiles.walk(ROOT, dir, dir.name)) }
+        context.getExternalFilesDir(null)?.let { addAll(ArchiveFiles.walk(EXTERNAL, it)) }
+        roots[DEVICE]?.let {
+            addAll(ArchiveFiles.deviceStorage(it, DEVICE_EXCLUDED, DATABASES_DIR, JOURNALS))
+        }
     }
+
+    private fun isDatabase(domain: String, path: String): Boolean =
+        domain == DATABASE || (domain == DEVICE && path.startsWith("$DATABASES_DIR/"))
+
+    private fun domainOf(path: String): String = path.substringBefore('/')
 
     private fun selected(spec: AppDataSpec.Selected): List<ArchiveEntry> = buildList {
         spec.databases.map(context::getDatabasePath).filter(File::isFile).forEach {
@@ -107,7 +120,8 @@ internal class AppDataArchive(private val context: Context, private val spec: Ap
             .forEach { add(ArchiveEntry(SHARED_PREFS, it.name, it)) }
         spec.files.forEach { path ->
             val file = File(context.filesDir, path)
-            if (file.isFile) add(ArchiveEntry(FILE, path, file)) else addAll(walk(FILE, file, path))
+            if (file.isFile) add(ArchiveEntry(FILE, path, file))
+            else addAll(ArchiveFiles.walk(FILE, file, path))
         }
     }
 
@@ -119,17 +133,6 @@ internal class AppDataArchive(private val context: Context, private val spec: Ap
             .sortedBy { it.name }
             .map { ArchiveEntry(DATABASE, it.name, it) }
     }
-
-    private fun walk(domain: String, dir: File, prefix: String = ""): List<ArchiveEntry> =
-        dir.walkTopDown()
-            .onEnter { !it.isSymlink() }
-            .filter { it.isFile && !it.isSymlink() && !it.name.endsWith(PARTIAL) }
-            .map { file ->
-                val relative = file.relativeTo(dir).invariantSeparatorsPath
-                ArchiveEntry(domain, if (prefix.isEmpty()) relative else "$prefix/$relative", file)
-            }
-            .sortedBy { it.path }
-            .toList()
 
     private fun consistentCopy(file: File): File {
         val copy =
@@ -150,23 +153,30 @@ internal class AppDataArchive(private val context: Context, private val spec: Ap
         return copy
     }
 
-    private fun File.isSymlink(): Boolean = Files.isSymbolicLink(toPath())
-
-    private data class ArchiveEntry(val domain: String, val path: String, val file: File)
-
     private companion object {
-        const val FILE = "file"
-        const val DATABASE = "db"
-        const val SHARED_PREFS = "sp"
-        const val ROOT = "root"
-        const val EXTERNAL = "ext"
+        const val FILE = ArchiveDomain.FILE
+        const val DATABASE = ArchiveDomain.DATABASE
+        const val SHARED_PREFS = ArchiveDomain.SHARED_PREFS
+        const val ROOT = ArchiveDomain.ROOT
+        const val EXTERNAL = ArchiveDomain.EXTERNAL
+        const val DEVICE = ArchiveDomain.DEVICE
+        const val DATABASES_DIR = "databases"
         const val SHARED_PREFS_DIR = "shared_prefs"
         const val PROBE = "probe"
-        const val PARTIAL = "pvotcloud-partial"
+        const val PARTIAL = ArchiveFiles.PARTIAL
         const val WORK_DIR = "org.prauga.cloud.sdk"
         const val MILLIS = 1000L
         val JOURNALS = listOf("-journal", "-wal", "-shm")
         val ROOT_EXCLUDED =
-            setOf("cache", "code_cache", "no_backup", "files", "databases", SHARED_PREFS_DIR, "lib")
+            setOf(
+                "cache",
+                "code_cache",
+                "no_backup",
+                "files",
+                DATABASES_DIR,
+                SHARED_PREFS_DIR,
+                "lib",
+            )
+        val DEVICE_EXCLUDED = setOf("cache", "code_cache", "no_backup", "lib")
     }
 }

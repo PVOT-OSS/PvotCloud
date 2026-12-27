@@ -20,7 +20,7 @@ internal constructor(
                 schemaVersion = 1,
                 needsRestart = true,
                 reEnrolOnRestore = emptyList(),
-                appData = AppDataSpec.Everything,
+                appData = AppDataSpec.Everything(),
                 customTypes = emptyMap(),
                 credentials = null,
                 onRestoreFinished = {},

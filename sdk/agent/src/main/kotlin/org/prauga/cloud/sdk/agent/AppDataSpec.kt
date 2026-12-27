@@ -4,7 +4,8 @@
 package org.prauga.cloud.sdk.agent
 
 internal sealed interface AppDataSpec {
-    data object Everything : AppDataSpec
+    /** All of the app's data, filtered by its Android backup rules ([rules] 0: found by name). */
+    data class Everything(val rules: Int = 0) : AppDataSpec
 
     data class Selected(
         val databases: List<String>,
