@@ -146,17 +146,16 @@ private fun relativeSpan(instant: Instant): String =
 internal class CategoryTile(val title: String, val value: String, @DrawableRes val icon: Int)
 
 @Composable
-/** [backedUp]: a backup has run, so a category with no count was left out of it. */
-internal fun tileFor(status: CategoryStatus, backedUp: Boolean): CategoryTile {
-    val (title, icon) =
-        when (status.category) {
-            BackupCategory.PHOTOS -> R.string.category_photos to R.drawable.ic_t_photo
-            BackupCategory.CONTACTS -> R.string.category_contacts to R.drawable.ic_t_user
-            BackupCategory.CALENDARS -> R.string.category_calendars to R.drawable.ic_t_calendar
-            BackupCategory.MESSAGES -> R.string.category_messages to R.drawable.ic_t_message_circle
-            BackupCategory.APPS -> R.string.category_apps to R.drawable.ic_t_puzzle
-            BackupCategory.FOLDERS -> R.string.category_folders to R.drawable.ic_t_folder
-        }
+/**
+ * [backedUp]: a backup has run, so a category with no count was left out of it. [noneChosen]: the
+ * category backs up only what the user picks (apps, folders) and nothing is picked.
+ */
+internal fun tileFor(
+    status: CategoryStatus,
+    backedUp: Boolean,
+    noneChosen: Boolean = false,
+): CategoryTile {
+    val (title, icon) = titleAndIcon(status.category)
     val bytes = status.bytes
     val items = status.items
     val value =
@@ -166,6 +165,7 @@ internal fun tileFor(status: CategoryStatus, backedUp: Boolean): CategoryTile {
             bytes != null && bytes > 0 && status.category in SIZED ->
                 Formatter.formatShortFileSize(LocalContext.current, bytes)
             items != null -> pluralStringResource(R.plurals.home_items, items, items)
+            noneChosen -> stringResource(R.string.home_value_none_chosen)
             backedUp -> stringResource(R.string.home_value_skipped)
             else -> stringResource(R.string.home_value_not_yet)
         }
@@ -174,3 +174,13 @@ internal fun tileFor(status: CategoryStatus, backedUp: Boolean): CategoryTile {
 
 /** Categories whose size says more than their count; contacts and events are tiny. */
 private val SIZED = setOf(BackupCategory.PHOTOS, BackupCategory.APPS, BackupCategory.FOLDERS)
+
+private fun titleAndIcon(category: BackupCategory): Pair<Int, Int> =
+    when (category) {
+        BackupCategory.PHOTOS -> R.string.category_photos to R.drawable.ic_t_photo
+        BackupCategory.CONTACTS -> R.string.category_contacts to R.drawable.ic_t_user
+        BackupCategory.CALENDARS -> R.string.category_calendars to R.drawable.ic_t_calendar
+        BackupCategory.MESSAGES -> R.string.category_messages to R.drawable.ic_t_message_circle
+        BackupCategory.APPS -> R.string.category_apps to R.drawable.ic_t_puzzle
+        BackupCategory.FOLDERS -> R.string.category_folders to R.drawable.ic_t_folder
+    }

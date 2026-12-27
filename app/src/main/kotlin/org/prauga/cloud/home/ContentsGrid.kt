@@ -41,7 +41,15 @@ internal fun ContentsGrid(
     var open by rememberSaveable { mutableStateOf<BackupCategory?>(null) }
     var choosingFolders by rememberSaveable { mutableStateOf(false) }
     val backedUp = overview.lastBackup != null
-    val tiles = overview.categories.map { status -> status to tileFor(status, backedUp) }
+    val noneChosen =
+        setOfNotNull(
+            BackupCategory.APPS.takeIf { overview.connectedApps == 0 },
+            BackupCategory.FOLDERS.takeIf { overview.folders.isEmpty() },
+        )
+    val tiles =
+        overview.categories.map { status ->
+            status to tileFor(status, backedUp, status.category in noneChosen)
+        }
     PvotTileGrid(
         title =
             stringResource(
@@ -68,6 +76,7 @@ internal fun ContentsGrid(
     CategorySheet(
         status = overview.categories.firstOrNull { it.category == open },
         backedUp = backedUp,
+        noneChosen = open in noneChosen,
         onEvent = onEvent,
         onChoose = { category ->
             open = null
@@ -87,6 +96,7 @@ internal fun ContentsGrid(
 private fun CategorySheet(
     status: CategoryStatus?,
     backedUp: Boolean,
+    noneChosen: Boolean,
     onEvent: (HomeEvent) -> Unit,
     onChoose: (BackupCategory) -> Unit,
     onDismiss: () -> Unit,
@@ -94,10 +104,10 @@ private fun CategorySheet(
     var shown by remember { mutableStateOf(status) }
     if (status != null) shown = status
     val current = shown ?: return
-    val tile = tileFor(current, backedUp)
+    val tile = tileFor(current, backedUp, noneChosen)
     PvotBottomSheet(visible = status != null, onDismissRequest = onDismiss, title = tile.title) {
         Text(
-            text = aboutText(current.category) + "\n\n" + savedText(current, backedUp),
+            text = aboutText(current.category) + "\n\n" + savedText(current, backedUp, noneChosen),
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             modifier =
@@ -150,12 +160,15 @@ private fun aboutText(category: BackupCategory): String =
     )
 
 @Composable
-private fun savedText(status: CategoryStatus, backedUp: Boolean): String {
+private fun savedText(status: CategoryStatus, backedUp: Boolean, noneChosen: Boolean): String {
     val items =
         status.items
             ?: return stringResource(
-                if (backedUp && status.included) R.string.category_skipped
-                else R.string.category_not_saved
+                when {
+                    noneChosen -> R.string.category_none_chosen
+                    backedUp && status.included -> R.string.category_skipped
+                    else -> R.string.category_not_saved
+                }
             )
     val count = pluralStringResource(R.plurals.home_items, items, items)
     val bytes = status.bytes
