@@ -35,6 +35,7 @@ import com.prauga.pvot.designsystem.theme.PvotSpacing
 import java.time.Instant
 import org.prauga.cloud.R
 import org.prauga.cloud.common.DelayedLoading
+import org.prauga.cloud.core.model.BackupCategory
 import org.prauga.cloud.core.model.BackupOverview
 import org.prauga.cloud.core.model.VerifyOutcome
 import org.prauga.cloud.onboarding.OnboardingFlow
@@ -61,21 +62,12 @@ fun HomeScreen(
         viewModel.onEvent(HomeEvent.RefreshAccounts)
         onPauseOrDispose {}
     }
+    val backUpNow = { askThenBackUp.ask(backupPermissions(included(state))) }
     HomeContent(
         state = state,
         onEvent = viewModel::onEvent,
         onSetUp = { settingUp = true },
-        onBackUpNow = {
-            val chosen =
-                (state as? UiState.Success)
-                    ?.data
-                    ?.overview
-                    ?.categories
-                    .orEmpty()
-                    .filter { it.included }
-                    .map { it.category }
-            askThenBackUp.ask(backupPermissions(chosen))
-        },
+        onBackUpNow = backUpNow,
         actions =
             HomeActions(
                 onOpenApps = onOpenApps,
@@ -98,6 +90,10 @@ fun HomeScreen(
         onClose = {
             settingUp = false
             moving = false
+        },
+        onBackUpNow = {
+            settingUp = false
+            backUpNow()
         },
     )
     PermissionRationale(askThenBackUp)
@@ -318,3 +314,12 @@ private fun HomeFrame(modifier: Modifier = Modifier, content: LazyListScope.() -
         )
     }
 }
+
+private fun included(state: UiState<HomeData>): List<BackupCategory> =
+    (state as? UiState.Success)
+        ?.data
+        ?.overview
+        ?.categories
+        .orEmpty()
+        .filter { it.included }
+        .map { it.category }

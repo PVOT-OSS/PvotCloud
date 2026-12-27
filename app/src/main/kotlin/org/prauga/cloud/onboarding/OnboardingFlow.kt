@@ -33,6 +33,7 @@ fun OnboardingFlow(
     modifier: Modifier = Modifier,
     moving: Boolean = false,
     onRestore: () -> Unit = {},
+    onBackUpNow: () -> Unit = {},
     viewModel: OnboardingViewModel = hiltViewModel(),
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
@@ -58,6 +59,10 @@ fun OnboardingFlow(
             viewModel.onEvent(OnboardingEvent.Close)
             onClose()
         },
+        onBackUpNow = {
+            viewModel.onEvent(OnboardingEvent.Close)
+            onBackUpNow()
+        },
         modifier = modifier,
     )
 }
@@ -70,6 +75,7 @@ private fun OnboardingSheets(
     onPickFolder: () -> Unit,
     onRestore: () -> Unit,
     onClose: () -> Unit,
+    onBackUpNow: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     when (state.step) {
@@ -88,7 +94,8 @@ private fun OnboardingSheets(
         OnboardingStep.PHRASE -> PhraseSheet(state, visible, onEvent, modifier)
         OnboardingStep.CONFIRM -> ConfirmSheet(state, visible, onEvent, modifier)
         OnboardingStep.CATEGORIES -> CategoriesSheet(state, visible, onEvent, modifier)
-        OnboardingStep.DONE -> DoneSheet(state, visible, onRestore, onClose, modifier)
+        OnboardingStep.DONE ->
+            DoneSheet(state, visible, DoneActions(onRestore, onClose, onBackUpNow), modifier)
     }
 }
 
@@ -168,10 +175,11 @@ private fun LocationSheet(
 private fun DoneSheet(
     state: OnboardingUiState,
     visible: Boolean,
-    onRestore: () -> Unit,
-    onClose: () -> Unit,
+    actions: DoneActions,
     modifier: Modifier = Modifier,
 ) {
+    // A fresh setup ends with the first backup; joining offers a restore, moving just closes.
+    val fresh = !state.moving && !state.joined
     PvotOnboardingSheet(
         visible = visible,
         title = stringResource(R.string.onboarding_done_title),
@@ -186,12 +194,19 @@ private fun DoneSheet(
                 stringResource(R.string.onboarding_done_message, state.locationName.orEmpty())
             },
         icon = { StepIcon(R.drawable.ic_t_lock) },
-        primaryActionLabel = stringResource(R.string.onboarding_done),
-        onPrimaryAction = onClose,
+        primaryActionLabel =
+            stringResource(
+                if (fresh) R.string.onboarding_back_up_now else R.string.onboarding_done
+            ),
+        onPrimaryAction = if (fresh) actions.onBackUpNow else actions.onClose,
         secondaryActionLabel =
-            if (state.joined) stringResource(R.string.onboarding_restore_now) else null,
-        onSecondaryAction = onRestore,
-        onDismissRequest = onClose,
+            when {
+                fresh -> stringResource(R.string.onboarding_later)
+                state.joined -> stringResource(R.string.onboarding_restore_now)
+                else -> null
+            },
+        onSecondaryAction = if (fresh) actions.onClose else actions.onRestore,
+        onDismissRequest = actions.onClose,
         modifier = modifier,
     )
 }
@@ -218,3 +233,10 @@ internal fun Notice(text: String, error: Boolean, modifier: Modifier = Modifier)
         modifier = modifier.fillMaxWidth(),
     )
 }
+
+/** What the last step's buttons do. */
+private class DoneActions(
+    val onRestore: () -> Unit,
+    val onClose: () -> Unit,
+    val onBackUpNow: () -> Unit,
+)

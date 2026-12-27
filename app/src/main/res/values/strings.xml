@@ -129,6 +129,8 @@
     <string name="onboarding_done_title">You\'re all set</string>
     <string name="onboarding_done_message">Backups will go to %1$s, encrypted with your recovery phrase.</string>
     <string name="onboarding_done">Done</string>
+    <string name="onboarding_back_up_now">Back up now</string>
+    <string name="onboarding_later">Later</string>
     <string name="onboarding_restore_now">Restore from this backup</string>
     <string name="onboarding_moved_message">Backups will now go to %1$s. Earlier backups stay in %2$s until you delete them.</string>
 
