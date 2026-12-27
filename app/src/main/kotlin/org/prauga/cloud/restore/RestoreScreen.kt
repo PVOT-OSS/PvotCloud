@@ -5,21 +5,20 @@ package org.prauga.cloud.restore
 
 import android.content.ActivityNotFoundException
 import android.content.Intent
-import android.text.format.DateUtils
 import android.text.format.Formatter
 import android.widget.Toast
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.material3.Icon
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
@@ -31,18 +30,15 @@ import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.prauga.pvot.coreui.PvotEmptyContent
 import com.prauga.pvot.coreui.PvotErrorContent
-import com.prauga.pvot.coreui.PvotLoadingContent
 import com.prauga.pvot.designsystem.components.PvotDialog
 import com.prauga.pvot.designsystem.components.PvotDialogAction
 import com.prauga.pvot.designsystem.components.PvotDialogActionStyle
-import com.prauga.pvot.designsystem.components.PvotScreen
-import com.prauga.pvot.designsystem.components.button.PvotButton
 import com.prauga.pvot.designsystem.components.list.PvotListGroup
 import com.prauga.pvot.designsystem.components.list.PvotListRow
-import com.prauga.pvot.designsystem.navigation.PvotTopBar
-import com.prauga.pvot.designsystem.theme.PvotSpacing
 import kotlinx.coroutines.flow.Flow
 import org.prauga.cloud.R
+import org.prauga.cloud.common.DelayedLoading
+import org.prauga.cloud.common.PageStateTop
 import org.prauga.cloud.core.model.BrowseItem
 import org.prauga.cloud.core.model.RestoreOpen
 
@@ -64,30 +60,18 @@ fun RestoreScreen(
         rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri ->
             if (uri != null) viewModel.onEvent(RestoreEvent.RestoreTo(uri.toString()))
         }
-    Column(modifier.fillMaxSize()) {
-        PvotTopBar(title = title(state), onBack = back)
-        RestoreBody(state, viewModel::onEvent, onOpenApps, Modifier.weight(1f))
-        if (state.snapshot != null && state.selected.isNotEmpty()) {
-            PvotButton(
-                text =
-                    if (state.restoring) {
-                        pluralStringResource(
-                            R.plurals.restore_restoring,
-                            state.restored,
-                            state.restored,
-                        )
-                    } else {
-                        pluralStringResource(
-                            R.plurals.restore_action,
-                            state.selected.size,
-                            state.selected.size,
-                        )
-                    },
-                onClick = { pickTarget.launch(null) },
-                enabled = !state.restoring,
-                modifier = Modifier.fillMaxWidth().padding(PvotSpacing.L),
-            )
-        }
+    RestoreFrame(
+        title = title(state),
+        onBack = back,
+        button =
+            if (state.snapshot != null && state.selected.isNotEmpty()) {
+                { RestoreButton(state, onClick = { pickTarget.launch(null) }) }
+            } else {
+                null
+            },
+        modifier = modifier,
+    ) {
+        restoreBody(state, viewModel::onEvent, onOpenApps)
     }
     val summary = state.summary
     PvotDialog(
@@ -116,123 +100,115 @@ private fun title(state: RestoreUiState): String =
     when {
         state.snapshot == null -> stringResource(R.string.restore_title)
         state.path.isEmpty() -> snapshotLabel(state.snapshot.time.toEpochMilli())
-        else -> state.path.substringAfterLast('/')
+        else -> folderLabel(state.path)
     }
 
-@Composable
-private fun RestoreBody(
+private fun LazyListScope.restoreBody(
     state: RestoreUiState,
     onEvent: (RestoreEvent) -> Unit,
     onOpenApps: () -> Unit,
-    modifier: Modifier = Modifier,
 ) {
     val failure = state.failure
+    val message = Modifier.fillMaxWidth().padding(top = PageStateTop)
     when {
-        state.loading -> PvotLoadingContent(modifier)
+        state.loading -> item { DelayedLoading(message) }
         failure != null ->
-            PvotErrorContent(
-                title = stringResource(R.string.restore_failed_title),
-                message =
-                    stringResource(
-                        when (failure) {
-                            RestoreOpen.NOT_SET_UP -> R.string.restore_failed_not_set_up
-                            RestoreOpen.WRONG_PHRASE -> R.string.restore_failed_phrase
-                            RestoreOpen.UNREACHABLE,
-                            RestoreOpen.OPENED -> R.string.restore_failed_unreachable
-                        }
-                    ),
-                onRetry = { onEvent(RestoreEvent.Retry) },
-                modifier = modifier,
-            )
-        state.snapshot == null -> SnapshotList(state, onEvent, modifier)
+            item {
+                PvotErrorContent(
+                    title = stringResource(R.string.restore_failed_title),
+                    message =
+                        stringResource(
+                            when (failure) {
+                                RestoreOpen.NOT_SET_UP -> R.string.restore_failed_not_set_up
+                                RestoreOpen.WRONG_PHRASE -> R.string.restore_failed_phrase
+                                RestoreOpen.UNREACHABLE,
+                                RestoreOpen.OPENED -> R.string.restore_failed_unreachable
+                            }
+                        ),
+                    onRetry = { onEvent(RestoreEvent.Retry) },
+                    modifier = message,
+                )
+            }
+        state.snapshot == null && state.snapshots.isEmpty() ->
+            item { PvotEmptyContent(stringResource(R.string.restore_no_snapshots), message) }
+        state.snapshot == null -> item { SnapshotGroup(state, onEvent, Modifier.fillMaxWidth()) }
         state.items.isEmpty() ->
-            PvotEmptyContent(
-                stringResource(
-                    if (state.path.isEmpty()) R.string.restore_only_apps
-                    else R.string.restore_empty_folder
-                ),
-                modifier,
-            )
-        else -> FolderList(state, onEvent, onOpenApps, modifier)
+            item {
+                PvotEmptyContent(
+                    stringResource(
+                        if (state.path.isEmpty()) R.string.restore_only_apps
+                        else R.string.restore_empty_folder
+                    ),
+                    message,
+                )
+            }
+        else -> {
+            if (state.path.isEmpty()) {
+                item { RestorePhoneGroup(state, onEvent, onOpenApps, Modifier.fillMaxWidth()) }
+            }
+            item { FolderGroup(state, onEvent, Modifier.fillMaxWidth()) }
+        }
     }
 }
 
 @Composable
-private fun SnapshotList(
+private fun SnapshotGroup(
     state: RestoreUiState,
     onEvent: (RestoreEvent) -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    if (state.snapshots.isEmpty()) {
-        PvotEmptyContent(stringResource(R.string.restore_no_snapshots), modifier)
-        return
-    }
-    PvotScreen(modifier.fillMaxSize()) {
-        item {
-            PvotListGroup(
-                Modifier.fillMaxWidth(),
-                title = stringResource(R.string.restore_snapshots),
-            ) {
-                state.snapshots.forEach { snapshot ->
-                    item {
-                        PvotListRow(
-                            title = snapshotLabel(snapshot.time.toEpochMilli()),
-                            supportingText = snapshot.hostname,
-                            leading = { RowIcon(R.drawable.ic_t_clock) },
-                            onClick = { onEvent(RestoreEvent.OpenSnapshot(snapshot.id)) },
-                        )
-                    }
-                }
+    val snapshots = state.snapshots
+    val severalPhones = snapshots.map { it.hostname }.distinct().size > 1
+    PvotListGroup(modifier, title = stringResource(R.string.restore_snapshots)) {
+        snapshots.forEach { snapshot ->
+            item {
+                PvotListRow(
+                    title = snapshotLabel(snapshot.time.toEpochMilli()),
+                    supportingText = snapshot.hostname.takeIf { severalPhones },
+                    leading = { RowIcon(R.drawable.ic_t_clock) },
+                    onClick = { onEvent(RestoreEvent.OpenSnapshot(snapshot.id)) },
+                )
             }
         }
     }
 }
 
 @Composable
-private fun FolderList(
+private fun FolderGroup(
     state: RestoreUiState,
     onEvent: (RestoreEvent) -> Unit,
-    onOpenApps: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val context = LocalContext.current
-    PvotScreen(modifier.fillMaxSize()) {
-        if (state.path.isEmpty()) {
-            item { RestorePhoneGroup(state, onEvent, onOpenApps, Modifier.fillMaxWidth()) }
-        }
-        item {
-            PvotListGroup(Modifier.fillMaxWidth()) {
-                state.items.forEach { entry ->
-                    item {
-                        val chosen = entry.path in state.selected
-                        PvotListRow(
-                            title = entry.name,
-                            supportingText =
-                                when {
-                                    entry.isDirectory -> null
-                                    importable(entry) -> stringResource(R.string.restore_tap_import)
-                                    else -> Formatter.formatShortFileSize(context, entry.size)
-                                },
-                            leading = { RowIcon(icon(entry)) },
-                            trailing =
-                                if (chosen) {
-                                    { RowIcon(R.drawable.ic_t_check) }
-                                } else {
-                                    null
-                                },
-                            selected = chosen,
-                            onClick = {
-                                when {
-                                    entry.isDirectory ->
-                                        onEvent(RestoreEvent.OpenFolder(entry.path))
-                                    importable(entry) -> onEvent(RestoreEvent.Import(entry.path))
-                                    else -> onEvent(RestoreEvent.Toggle(entry.path))
-                                }
-                            },
-                            onLongClick = { onEvent(RestoreEvent.Toggle(entry.path)) },
-                        )
-                    }
-                }
+    PvotListGroup(modifier) {
+        state.items.forEach { entry ->
+            item {
+                val chosen = entry.path in state.selected
+                PvotListRow(
+                    title = if (state.path.isEmpty()) folderLabel(entry.name) else entry.name,
+                    supportingText =
+                        when {
+                            entry.isDirectory -> null
+                            importable(entry) -> stringResource(R.string.restore_tap_import)
+                            else -> Formatter.formatShortFileSize(context, entry.size)
+                        },
+                    leading = { RowIcon(icon(entry)) },
+                    trailing =
+                        if (chosen) {
+                            { RowIcon(R.drawable.ic_t_check) }
+                        } else {
+                            null
+                        },
+                    selected = chosen,
+                    onClick = {
+                        when {
+                            entry.isDirectory -> onEvent(RestoreEvent.OpenFolder(entry.path))
+                            importable(entry) -> onEvent(RestoreEvent.Import(entry.path))
+                            else -> onEvent(RestoreEvent.Toggle(entry.path))
+                        }
+                    },
+                    onLongClick = { onEvent(RestoreEvent.Toggle(entry.path)) },
+                )
             }
         }
     }
@@ -286,11 +262,3 @@ private fun icon(entry: BrowseItem): Int =
 private fun RowIcon(res: Int) {
     Icon(painterResource(res), contentDescription = null, modifier = Modifier.size(24.dp))
 }
-
-@Composable
-private fun snapshotLabel(millis: Long): String =
-    DateUtils.formatDateTime(
-        LocalContext.current,
-        millis,
-        DateUtils.FORMAT_SHOW_DATE or DateUtils.FORMAT_SHOW_TIME or DateUtils.FORMAT_SHOW_YEAR,
-    )

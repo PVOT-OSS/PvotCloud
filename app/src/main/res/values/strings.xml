@@ -42,6 +42,10 @@
     <string name="home_folders_add_summary">Documents, a folder inside Download, or any other folder you choose</string>
     <string name="restore_title">Restore</string>
     <string name="restore_snapshots">Backups</string>
+    <string name="restore_folder_media">Photos and videos</string>
+    <string name="restore_folder_contacts">Contacts</string>
+    <string name="restore_folder_calendars">Calendars</string>
+    <string name="restore_folder_folders">Folders</string>
     <string name="restore_no_snapshots">There are no backups here yet.</string>
     <string name="restore_empty_folder">This folder is empty.</string>
     <string name="restore_only_apps">This backup holds only app data. Apps get it back from Apps using Pvot Cloud.</string>
