@@ -6,15 +6,11 @@ package org.prauga.cloud
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Scaffold
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.unit.Dp
 import androidx.lifecycle.viewmodel.navigation3.rememberViewModelStoreNavEntryDecorator
 import androidx.navigation3.runtime.NavBackStack
 import androidx.navigation3.runtime.NavKey
@@ -50,32 +46,26 @@ fun AppScaffold(addAccount: Boolean, onShowAddAccount: () -> Unit, modifier: Mod
             onShowAddAccount()
         }
     }
-    Scaffold(
-        modifier = modifier,
-        containerColor = Color.Transparent,
-        contentColor = MaterialTheme.colorScheme.onBackground,
-    ) { padding ->
-        NavDisplay(
-            backStack = backStack,
-            onBack = back,
-            modifier = Modifier.fillMaxSize(),
-            transitionSpec = { PvotPageTransitions.push() },
-            popTransitionSpec = { PvotPageTransitions.pop() },
-            predictivePopTransitionSpec = { PvotPageTransitions.pop() },
-            entryDecorators =
-                listOf(
-                    rememberSaveableStateHolderNavEntryDecorator(),
-                    rememberViewModelStoreNavEntryDecorator(),
-                ),
-            entryProvider = pages(backStack, back, padding.calculateTopPadding()),
-        )
-    }
+    NavDisplay(
+        backStack = backStack,
+        onBack = back,
+        modifier = modifier.fillMaxSize(),
+        transitionSpec = { PvotPageTransitions.push() },
+        popTransitionSpec = { PvotPageTransitions.pop() },
+        predictivePopTransitionSpec = { PvotPageTransitions.pop() },
+        entryDecorators =
+            listOf(
+                rememberSaveableStateHolderNavEntryDecorator(),
+                rememberViewModelStoreNavEntryDecorator(),
+            ),
+        entryProvider = pages(backStack, back),
+    )
 }
 
-private fun pages(backStack: NavBackStack<NavKey>, back: () -> Unit, top: Dp) =
+private fun pages(backStack: NavBackStack<NavKey>, back: () -> Unit) =
     entryProvider<NavKey> {
         entry<Home> {
-            Page(top) {
+            Page {
                 HomeScreen(
                     onOpenApps = { backStack.add(Apps) },
                     onOpenRestore = { backStack.add(Restore) },
@@ -85,20 +75,20 @@ private fun pages(backStack: NavBackStack<NavKey>, back: () -> Unit, top: Dp) =
             }
         }
         entry<Apps> {
-            Page(top) { AppsScreen(onBack = back) }
+            Page { AppsScreen(onBack = back) }
         }
         entry<Restore> {
-            Page(top) {
+            Page {
                 RestoreScreen(onBack = back, onOpenApps = { backStack.add(Apps) })
             }
         }
         entry<SignIn> {
-            Page(top) {
+            Page {
                 SignInScreen(onBack = back, onSignedIn = back)
             }
         }
         entry<Account> { key ->
-            Page(top) {
+            Page {
                 AccountScreen(
                     accountId = key.id,
                     onBack = back,
@@ -110,9 +100,9 @@ private fun pages(backStack: NavBackStack<NavKey>, back: () -> Unit, top: Dp) =
 
 /** A page of the back stack: opaque, so a page sliding over another hides it. */
 @Composable
-private fun Page(top: Dp, content: @Composable () -> Unit) {
+private fun Page(content: @Composable () -> Unit) {
     Box(
-        Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).padding(top = top),
+        Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background),
         contentAlignment = Alignment.Center,
     ) {
         content()
