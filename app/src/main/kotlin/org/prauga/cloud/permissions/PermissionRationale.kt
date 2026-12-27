@@ -5,11 +5,23 @@ package org.prauga.cloud.permissions
 
 import android.Manifest
 import androidx.annotation.StringRes
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.withStyle
 import com.prauga.pvot.designsystem.components.PvotDialog
 import com.prauga.pvot.designsystem.components.PvotDialogAction
 import com.prauga.pvot.designsystem.components.PvotDialogActionStyle
+import com.prauga.pvot.designsystem.theme.PvotSpacing
 import org.prauga.cloud.R
 
 /** Says why each permission in [request] is needed, before Android's own prompt. */
@@ -23,8 +35,21 @@ internal fun PermissionRationale(request: PermissionRequest) {
         visible = request.pending.isNotEmpty(),
         onDismissRequest = request.onSkip,
         title = stringResource(R.string.permissions_title),
-        message =
-            (listOf(stringResource(R.string.permissions_intro)) + reasons).joinToString("\n\n"),
+        message = stringResource(R.string.permissions_intro),
+        content = {
+            Column(
+                Modifier.fillMaxWidth(),
+                verticalArrangement = Arrangement.spacedBy(PvotSpacing.S),
+            ) {
+                reasons.forEach { reason ->
+                    Text(
+                        text = labelled(reason),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+            }
+        },
     ) {
         PvotDialogAction(
             label = stringResource(R.string.permissions_continue),
@@ -60,3 +85,14 @@ private val REASON_ORDER =
         R.string.permissions_calendars,
         R.string.permissions_notifications,
     )
+
+/** "Contacts: to save them…" with the part before the colon in bold. */
+private fun labelled(reason: String): AnnotatedString = buildAnnotatedString {
+    val colon = reason.indexOf(':')
+    if (colon <= 0) {
+        append(reason)
+    } else {
+        withStyle(SpanStyle(fontWeight = FontWeight.SemiBold)) { append(reason.take(colon + 1)) }
+        append(reason.drop(colon + 1))
+    }
+}
