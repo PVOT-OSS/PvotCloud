@@ -274,6 +274,8 @@
     <string name="permissions_continue">Continue</string>
     <string name="permissions_not_now">Not now</string>
     <string name="home_value_off">Off</string>
+    <string name="home_value_skipped">Skipped</string>
+    <string name="category_skipped">Not in the last backup. If Pvot Cloud asked for access, allow it, then back up again.</string>
     <string name="category_include">Back up</string>
     <string name="category_include_summary">Included in every backup</string>
     <string name="category_exclude">Leave out</string>

@@ -146,7 +146,8 @@ private fun relativeSpan(instant: Instant): String =
 internal class CategoryTile(val title: String, val value: String, @DrawableRes val icon: Int)
 
 @Composable
-internal fun tileFor(status: CategoryStatus): CategoryTile {
+/** [backedUp]: a backup has run, so a category with no count was left out of it. */
+internal fun tileFor(status: CategoryStatus, backedUp: Boolean): CategoryTile {
     val (title, icon) =
         when (status.category) {
             BackupCategory.PHOTOS -> R.string.category_photos to R.drawable.ic_t_photo
@@ -165,6 +166,7 @@ internal fun tileFor(status: CategoryStatus): CategoryTile {
             bytes != null && bytes > 0 && status.category in SIZED ->
                 Formatter.formatShortFileSize(LocalContext.current, bytes)
             items != null -> pluralStringResource(R.plurals.home_items, items, items)
+            backedUp -> stringResource(R.string.home_value_skipped)
             else -> stringResource(R.string.home_value_not_yet)
         }
     return CategoryTile(stringResource(title), value, icon)

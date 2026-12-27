@@ -40,7 +40,8 @@ internal fun ContentsGrid(
 ) {
     var open by rememberSaveable { mutableStateOf<BackupCategory?>(null) }
     var choosingFolders by rememberSaveable { mutableStateOf(false) }
-    val tiles = overview.categories.map { status -> status to tileFor(status) }
+    val backedUp = overview.lastBackup != null
+    val tiles = overview.categories.map { status -> status to tileFor(status, backedUp) }
     PvotTileGrid(
         title =
             stringResource(
@@ -66,6 +67,7 @@ internal fun ContentsGrid(
     }
     CategorySheet(
         status = overview.categories.firstOrNull { it.category == open },
+        backedUp = backedUp,
         onEvent = onEvent,
         onChoose = { category ->
             open = null
@@ -84,6 +86,7 @@ internal fun ContentsGrid(
 @Composable
 private fun CategorySheet(
     status: CategoryStatus?,
+    backedUp: Boolean,
     onEvent: (HomeEvent) -> Unit,
     onChoose: (BackupCategory) -> Unit,
     onDismiss: () -> Unit,
@@ -91,10 +94,10 @@ private fun CategorySheet(
     var shown by remember { mutableStateOf(status) }
     if (status != null) shown = status
     val current = shown ?: return
-    val tile = tileFor(current)
+    val tile = tileFor(current, backedUp)
     PvotBottomSheet(visible = status != null, onDismissRequest = onDismiss, title = tile.title) {
         Text(
-            text = aboutText(current.category) + "\n\n" + savedText(current),
+            text = aboutText(current.category) + "\n\n" + savedText(current, backedUp),
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             modifier =
@@ -147,8 +150,13 @@ private fun aboutText(category: BackupCategory): String =
     )
 
 @Composable
-private fun savedText(status: CategoryStatus): String {
-    val items = status.items ?: return stringResource(R.string.category_not_saved)
+private fun savedText(status: CategoryStatus, backedUp: Boolean): String {
+    val items =
+        status.items
+            ?: return stringResource(
+                if (backedUp && status.included) R.string.category_skipped
+                else R.string.category_not_saved
+            )
     val count = pluralStringResource(R.plurals.home_items, items, items)
     val bytes = status.bytes
     return if (bytes != null && bytes > 0) {
