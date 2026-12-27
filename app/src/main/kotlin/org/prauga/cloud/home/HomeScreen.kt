@@ -296,6 +296,9 @@ private fun HomeFrame(modifier: Modifier = Modifier, content: LazyListScope.() -
     val bottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
     PvotScreenScaffold(
         modifier = modifier,
+        // Frosting Home's long list cost about 4 ms a frame on mid-range phones; the bar stays
+        // opaque.
+        sampleContent = false,
         topBar = {
             PvotTopBar(
                 title = stringResource(R.string.app_name),
