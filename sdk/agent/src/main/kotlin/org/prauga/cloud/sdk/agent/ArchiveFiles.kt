@@ -3,8 +3,10 @@
 
 package org.prauga.cloud.sdk.agent
 
+import android.system.ErrnoException
+import android.system.Os
+import android.system.OsConstants
 import java.io.File
-import java.nio.file.Files
 
 internal data class ArchiveEntry(val domain: String, val path: String, val file: File)
 
@@ -39,5 +41,10 @@ internal object ArchiveFiles {
                 entry.path.startsWith("$databasesDir/") && journals.any { entry.path.endsWith(it) }
             }
 
-    private fun File.isSymlink(): Boolean = Files.isSymbolicLink(toPath())
+    private fun File.isSymlink(): Boolean =
+        try {
+            OsConstants.S_ISLNK(Os.lstat(path).st_mode)
+        } catch (_: ErrnoException) {
+            false
+        }
 }

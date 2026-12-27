@@ -13,7 +13,10 @@ version = providers.gradleProperty("pvot.sdkVersion").get()
 android {
     publishing { singleVariant("release") { withSourcesJar() } }
     namespace = "org.prauga.cloud.sdk.agent"
-    defaultConfig { consumerProguardFiles("consumer-rules.pro") }
+    defaultConfig {
+        minSdk = providers.gradleProperty("pvot.sdkMinSdk").get().toInt()
+        consumerProguardFiles("consumer-rules.pro")
+    }
 }
 
 dependencies {

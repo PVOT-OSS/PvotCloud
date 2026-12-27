@@ -14,6 +14,7 @@ android {
     publishing { singleVariant("release") { withSourcesJar() } }
     namespace = "org.prauga.cloud.sdk"
     buildFeatures { aidl = true }
+    defaultConfig { minSdk = providers.gradleProperty("pvot.sdkMinSdk").get().toInt() }
 }
 
 dependencies {
