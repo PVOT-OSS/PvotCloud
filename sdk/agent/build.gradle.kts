@@ -1,12 +1,26 @@
 // SPDX-FileCopyrightText: 2026 Saalim Quadri <danascape@gmail.com>
 // SPDX-License-Identifier: Apache-2.0
 
+import org.jetbrains.kotlin.gradle.dsl.KotlinVersion
+
 plugins {
     alias(libs.plugins.pvot.android.library)
     `maven-publish`
 }
 
 group = "org.prauga.cloud"
+
+kotlin {
+    coreLibrariesVersion = providers.gradleProperty("pvot.sdkKotlin").get()
+    compilerOptions {
+        val version =
+            KotlinVersion.fromVersion(
+                providers.gradleProperty("pvot.sdkKotlin").get().substringBeforeLast('.')
+            )
+        languageVersion = version
+        apiVersion = version
+    }
+}
 
 version = providers.gradleProperty("pvot.sdkVersion").get()
 
