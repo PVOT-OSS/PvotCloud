@@ -250,6 +250,8 @@
     <string name="apps_failed">Last backup failed</string>
     <string name="apps_failed_because">Last backup failed: %1$s</string>
     <string name="apps_restore">Restore from backup</string>
+    <string name="apps_section_backup">Back up</string>
+    <string name="apps_section_restore">Restore</string>
     <string name="apps_restoring">Restoring…</string>
     <string name="apps_restore_title">Restore</string>
     <string name="apps_restored">%1$s\'s data is back. The app may restart.</string>

@@ -10,10 +10,10 @@ import android.text.format.DateUtils
 import android.text.format.Formatter
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Icon
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -25,20 +25,19 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.prauga.pvot.coreui.PvotEmptyContent
-import com.prauga.pvot.coreui.PvotLoadingContent
 import com.prauga.pvot.designsystem.components.PvotDialog
 import com.prauga.pvot.designsystem.components.PvotDialogAction
-import com.prauga.pvot.designsystem.components.PvotScreen
+import com.prauga.pvot.designsystem.components.PvotSubScreen
 import com.prauga.pvot.designsystem.components.list.PvotListGroup
 import com.prauga.pvot.designsystem.components.list.PvotListRow
 import com.prauga.pvot.designsystem.components.list.PvotSwitchRow
-import com.prauga.pvot.designsystem.navigation.PvotTopBar
 import org.prauga.cloud.R
+import org.prauga.cloud.common.DelayedLoading
+import org.prauga.cloud.common.PageStateTop
 import org.prauga.cloud.core.model.AppRestoreOutcome
 import org.prauga.cloud.core.model.BackupOutcome
 import org.prauga.cloud.core.model.ConnectedApp
@@ -92,60 +91,94 @@ private fun AppsContent(
     onBack: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    Column(modifier.fillMaxSize()) {
-        PvotTopBar(title = stringResource(R.string.apps_title), onBack = onBack)
-        when {
-            state.loading -> PvotLoadingContent()
-            state.apps.isEmpty() -> PvotEmptyContent(stringResource(R.string.apps_empty))
-            else ->
-                PvotScreen(Modifier.fillMaxSize()) {
-                    state.apps.forEach { app ->
-                        item(key = app.packageName) {
-                            AppGroup(app, state.restoring, onEvent, Modifier.fillMaxWidth())
-                        }
-                    }
-                }
-        }
+    Box(modifier.fillMaxSize()) {
+        AppsList(state, onEvent, onBack)
         RestoreDialog(state.restored, onDismiss = { onEvent(AppsEvent.DismissMessage) })
     }
 }
 
 @Composable
-private fun AppGroup(
-    app: ConnectedApp,
-    restoring: String?,
+private fun AppsList(state: AppsUiState, onEvent: (AppsEvent) -> Unit, onBack: () -> Unit) {
+    val anyRestorable = state.apps.any { it.lastBackup?.outcome == BackupOutcome.SUCCESS }
+    PvotSubScreen(
+        title = stringResource(R.string.apps_title),
+        onBack = onBack,
+        modifier = Modifier.fillMaxSize(),
+    ) {
+        when {
+            state.loading ->
+                item { DelayedLoading(Modifier.fillMaxWidth().padding(top = PageStateTop)) }
+            state.apps.isEmpty() ->
+                item {
+                    PvotEmptyContent(
+                        message = stringResource(R.string.apps_empty),
+                        modifier = Modifier.fillMaxWidth().padding(top = PageStateTop),
+                    )
+                }
+            else -> {
+                item(key = SECTION_BACKUP) {
+                    BackupGroup(state, onEvent, Modifier.fillMaxWidth().animateItem())
+                }
+                if (anyRestorable) {
+                    item(key = SECTION_RESTORE) {
+                        RestoreGroup(state, onEvent, Modifier.fillMaxWidth().animateItem())
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun BackupGroup(
+    state: AppsUiState,
     onEvent: (AppsEvent) -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    PvotListGroup(modifier) {
-        item {
-            PvotSwitchRow(
-                title = app.label,
-                summary = status(app),
-                checked = app.included,
-                onCheckedChange = { onEvent(AppsEvent.SetIncluded(app.packageName, it)) },
-            )
-        }
-        if (app.lastBackup?.outcome == BackupOutcome.SUCCESS) {
+    PvotListGroup(modifier, title = stringResource(R.string.apps_section_backup)) {
+        state.apps.forEach { app ->
             item {
-                PvotListRow(
-                    title =
-                        stringResource(
-                            if (restoring == app.packageName) R.string.apps_restoring
-                            else R.string.apps_restore
-                        ),
-                    leading = {
-                        Icon(
-                            painterResource(R.drawable.ic_t_restore),
-                            contentDescription = null,
-                            modifier = Modifier.size(24.dp),
-                        )
-                    },
-                    enabled = restoring == null,
-                    onClick = { onEvent(AppsEvent.Restore(app.packageName)) },
+                PvotSwitchRow(
+                    title = app.label,
+                    summary = status(app),
+                    checked = app.included,
+                    onCheckedChange = { onEvent(AppsEvent.SetIncluded(app.packageName, it)) },
                 )
             }
         }
+    }
+}
+
+@Composable
+private fun RestoreGroup(
+    state: AppsUiState,
+    onEvent: (AppsEvent) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val restoring = state.restoring
+    PvotListGroup(modifier, title = stringResource(R.string.apps_section_restore)) {
+        state.apps
+            .filter { it.lastBackup?.outcome == BackupOutcome.SUCCESS }
+            .forEach { app ->
+                item {
+                    PvotListRow(
+                        title = app.label,
+                        supportingText =
+                            stringResource(
+                                if (restoring == app.packageName) R.string.apps_restoring
+                                else R.string.apps_restore
+                            ),
+                        leading = {
+                            Icon(
+                                painterResource(R.drawable.ic_t_restore),
+                                contentDescription = null,
+                            )
+                        },
+                        enabled = restoring == null,
+                        onClick = { onEvent(AppsEvent.Restore(app.packageName)) },
+                    )
+                }
+            }
     }
 }
 
@@ -218,3 +251,6 @@ private fun relative(millis: Long): String =
             DateUtils.MINUTE_IN_MILLIS,
         )
         .toString()
+
+private const val SECTION_BACKUP = "backup"
+private const val SECTION_RESTORE = "restore"
