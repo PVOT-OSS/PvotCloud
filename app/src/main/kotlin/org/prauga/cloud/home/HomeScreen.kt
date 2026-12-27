@@ -23,7 +23,6 @@ import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.prauga.pvot.coreui.PvotErrorContent
-import com.prauga.pvot.coreui.PvotLoadingContent
 import com.prauga.pvot.coreui.UiState
 import com.prauga.pvot.designsystem.components.PvotScreen
 import com.prauga.pvot.designsystem.components.PvotScreenDefaults
@@ -35,6 +34,7 @@ import com.prauga.pvot.designsystem.navigation.rememberPvotTopBarCompact
 import com.prauga.pvot.designsystem.theme.PvotSpacing
 import java.time.Instant
 import org.prauga.cloud.R
+import org.prauga.cloud.common.DelayedLoading
 import org.prauga.cloud.core.model.BackupOverview
 import org.prauga.cloud.core.model.VerifyOutcome
 import org.prauga.cloud.onboarding.OnboardingFlow
@@ -117,7 +117,7 @@ private fun HomeContent(
     modifier: Modifier = Modifier,
 ) {
     when (state) {
-        UiState.Loading -> PvotLoadingContent(modifier)
+        UiState.Loading -> DelayedLoading(modifier.fillMaxSize())
         is UiState.Error ->
             PvotErrorContent(
                 title = stringResource(R.string.home_error_title),

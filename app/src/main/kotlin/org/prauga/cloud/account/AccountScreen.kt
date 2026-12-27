@@ -35,7 +35,6 @@ import androidx.core.net.toUri
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import com.prauga.pvot.coreui.PvotLoadingContent
 import com.prauga.pvot.designsystem.components.PvotCard
 import com.prauga.pvot.designsystem.components.PvotSubScreen
 import com.prauga.pvot.designsystem.components.button.PvotButton
@@ -47,6 +46,8 @@ import com.prauga.pvot.designsystem.components.progress.PvotProportionBar
 import com.prauga.pvot.designsystem.components.progress.PvotProportionBarDefaults
 import com.prauga.pvot.designsystem.theme.PvotSpacing
 import org.prauga.cloud.R
+import org.prauga.cloud.common.DelayedLoading
+import org.prauga.cloud.common.PageStateTop
 import org.prauga.cloud.core.model.CloudAccount
 import org.prauga.cloud.core.model.StorageEntry
 import org.prauga.cloud.permissions.PermissionRationale
@@ -126,7 +127,7 @@ private fun AccountContent(
         modifier = modifier,
     ) {
         if (account == null) {
-            item { PvotLoadingContent(Modifier.fillMaxWidth()) }
+            item { DelayedLoading(Modifier.fillMaxWidth().padding(top = PageStateTop)) }
             return@PvotSubScreen
         }
         item { AccountHeader(account, Modifier.fillMaxWidth()) }
@@ -275,7 +276,7 @@ private fun LargestItems(
 ) {
     val context = LocalContext.current
     when (breakdown) {
-        Loadable.Loading -> PvotLoadingContent(modifier)
+        Loadable.Loading -> DelayedLoading(modifier)
         Loadable.SignedOut ->
             MessageGroup(
                 R.string.home_account_signed_out,
