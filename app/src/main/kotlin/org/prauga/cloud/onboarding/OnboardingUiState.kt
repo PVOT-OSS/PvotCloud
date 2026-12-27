@@ -16,6 +16,7 @@ data class OnboardingUiState(
     val phraseWrong: Boolean = false,
     val checkFailed: Boolean = false,
     val clouds: List<CloudChoice> = emptyList(),
+    val backups: List<SavedLocation.Cloud> = emptyList(),
     val words: List<String> = emptyList(),
     val questions: List<ConfirmQuestion> = emptyList(),
     val answers: Map<Int, String> = emptyMap(),

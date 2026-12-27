@@ -89,6 +89,8 @@ private fun OnboardingSheets(
                 onClose,
                 modifier,
             )
+        OnboardingStep.CHOOSE_BACKUP ->
+            ChooseBackupSheet(state, visible, onEvent, onClose, modifier)
         OnboardingStep.EXISTING -> ExistingBackupSheet(state, visible, onEvent, onClose, modifier)
         OnboardingStep.ENTER_PHRASE -> EnterPhraseSheet(state, visible, onEvent, onClose, modifier)
         OnboardingStep.PHRASE -> PhraseSheet(state, visible, onEvent, modifier)

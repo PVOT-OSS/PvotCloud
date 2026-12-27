@@ -21,6 +21,7 @@ import org.prauga.cloud.core.model.BackupCheck
 import org.prauga.cloud.core.model.BackupSettings
 import org.prauga.cloud.core.model.PhraseCheck
 import org.prauga.cloud.core.model.SavedLocation
+import org.prauga.cloud.providers.ProviderResult
 import org.prauga.cloud.repo.FileType
 import org.prauga.cloud.repo.Repository
 import org.prauga.cloud.repo.RepositoryException
@@ -34,6 +35,7 @@ constructor(
     private val dataSource: BackupSettingsDataSource,
     private val accounts: CloudAccountsDataSource,
     private val backends: BackupBackends,
+    private val accountClients: AccountClients,
     @IoDispatcher private val ioDispatcher: CoroutineDispatcher,
 ) : BackupSetupRepository {
 
@@ -100,6 +102,25 @@ constructor(
                 PhraseCheck.UNREACHABLE
             }
         }
+
+    override suspend fun cloudBackups(location: SavedLocation.Cloud): List<SavedLocation.Cloud> {
+        val listed =
+            accountClients.forAccount(location.accountId)?.let { client ->
+                withContext(ioDispatcher) { client.storageBreakdown() } as? ProviderResult.Success
+            }
+        val shared = SavedLocation.Cloud.DEFAULT_FOLDER
+        return listed
+            ?.value
+            .orEmpty()
+            .filter { it.isFolder && (it.name == shared || isPhoneFolder(it.name)) }
+            .map { it.name }
+            .sortedWith(compareBy({ it != shared }, { it }))
+            .map { location.copy(folder = it) }
+            .filter { findBackup(it) == BackupCheck.FOUND }
+    }
+
+    private fun isPhoneFolder(name: String): Boolean =
+        name.startsWith("${SavedLocation.Cloud.DEFAULT_FOLDER} (") && name.endsWith(")")
 
     override suspend fun chooseSeparateBackup(location: SavedLocation.Cloud): SavedLocation.Cloud =
         location.copy(folder = "${SavedLocation.Cloud.DEFAULT_FOLDER} (${Build.MODEL})").also {

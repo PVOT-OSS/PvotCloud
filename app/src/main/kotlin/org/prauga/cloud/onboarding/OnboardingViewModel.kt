@@ -65,7 +65,8 @@ internal constructor(
                 mutableState.update { it.copy(step = OnboardingStep.LOCATION) }
             is OnboardingEvent.LocationPicked ->
                 event.treeUri?.let { uri -> choose { setup.chooseLocation(uri) } }
-            is OnboardingEvent.CloudPicked -> choose { setup.chooseCloud(event.accountId) }
+            is OnboardingEvent.CloudPicked -> pickCloud(event.accountId)
+            is OnboardingEvent.BackupPicked,
             OnboardingEvent.UseExistingBackup,
             OnboardingEvent.StartSeparateBackup,
             is OnboardingEvent.PhraseInput,
@@ -112,6 +113,15 @@ internal constructor(
                     )
                 }
             OnboardingEvent.StartSeparateBackup -> startSeparateBackup()
+            is OnboardingEvent.BackupPicked -> {
+                val chosen = mutableState.value.chosen as? SavedLocation.Cloud ?: return
+                val location = chosen.copy(folder = event.folder)
+                mutableState.update { it.copy(busy = true) }
+                viewModelScope.launch {
+                    setup.useLocation(location)
+                    arrive(location)
+                }
+            }
             is OnboardingEvent.PhraseInput ->
                 mutableState.update {
                     it.copy(phraseInput = event.text, phraseWrong = false, checkFailed = false)
@@ -191,6 +201,32 @@ internal constructor(
                         step = OnboardingStep.EXISTING,
                     )
                 BackupCheck.UNREACHABLE -> it.copy(busy = false, locationFailed = true)
+            }
+        }
+    }
+
+    // An account can hold the shared backup and phones' own; a new phone picks which to restore.
+    private fun pickCloud(accountId: String) {
+        mutableState.update { it.copy(busy = true, locationFailed = false) }
+        viewModelScope.launch {
+            val location = setup.chooseCloud(accountId) as? SavedLocation.Cloud
+            val backups =
+                if (location == null || mutableState.value.moving) emptyList()
+                else setup.cloudBackups(location)
+            when {
+                location == null ->
+                    mutableState.update { it.copy(busy = false, locationFailed = true) }
+                backups.size > 1 ->
+                    mutableState.update {
+                        it.copy(
+                            busy = false,
+                            chosen = location,
+                            locationName = location.name,
+                            backups = backups,
+                            step = OnboardingStep.CHOOSE_BACKUP,
+                        )
+                    }
+                else -> arrive(location)
             }
         }
     }

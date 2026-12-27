@@ -83,6 +83,12 @@ class OnboardingViewModelTest {
                 else -> PhraseCheck.WRONG
             }
 
+        override suspend fun cloudBackups(location: SavedLocation.Cloud) =
+            backups.keys
+                .filter { it.startsWith("${location.accountId}/") }
+                .map { location.copy(folder = it.substringAfter('/')) }
+                .sortedWith(compareBy({ it.folder != "Pvot Cloud" }, { it.folder }))
+
         override suspend fun chooseSeparateBackup(location: SavedLocation.Cloud) =
             location.copy(folder = "Pvot Cloud (Phone)").also {
                 stored.value = stored.value.copy(location = it)
@@ -231,6 +237,29 @@ class OnboardingViewModelTest {
         assertThat(state.words.size).isEqualTo(12)
         assertThat(setup.stored.value.location)
             .isEqualTo(SavedLocation.Cloud("acc", "jane@murena.io", "Pvot Cloud (Phone)"))
+    }
+
+    @Test
+    fun anAccountWithSeveralBackups_letsANewPhonePickOne() {
+        val nord = RecoveryPhrase.generate()
+        setup.backups["acc/Pvot Cloud"] = RecoveryPhrase.generate()
+        setup.backups["acc/Pvot Cloud (Nord N10 5G)"] = nord
+        testSubject.onEvent(OnboardingEvent.Continue)
+        testSubject.onEvent(OnboardingEvent.CloudPicked("acc"))
+
+        assertThat(state.step).isEqualTo(OnboardingStep.CHOOSE_BACKUP)
+        assertThat(state.backups.map { it.folder })
+            .isEqualTo(listOf("Pvot Cloud", "Pvot Cloud (Nord N10 5G)"))
+
+        testSubject.onEvent(OnboardingEvent.BackupPicked("Pvot Cloud (Nord N10 5G)"))
+        assertThat(state.step).isEqualTo(OnboardingStep.EXISTING)
+        testSubject.onEvent(OnboardingEvent.UseExistingBackup)
+        testSubject.onEvent(OnboardingEvent.PhraseInput(nord.joinToString(" ")))
+        testSubject.onEvent(OnboardingEvent.SubmitPhrase)
+
+        assertThat(state.step).isEqualTo(OnboardingStep.CATEGORIES)
+        assertThat(setup.stored.value.location)
+            .isEqualTo(SavedLocation.Cloud("acc", "jane@murena.io", "Pvot Cloud (Nord N10 5G)"))
     }
 
     @Test

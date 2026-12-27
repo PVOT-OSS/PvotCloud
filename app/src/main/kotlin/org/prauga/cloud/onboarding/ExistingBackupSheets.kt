@@ -5,13 +5,17 @@ package org.prauga.cloud.onboarding
 
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material3.Icon
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
 import com.prauga.pvot.designsystem.components.PvotOnboardingSheet
+import com.prauga.pvot.designsystem.components.list.PvotListGroup
+import com.prauga.pvot.designsystem.components.list.PvotListRow
 import com.prauga.pvot.designsystem.components.textfield.PvotTextField
 import org.prauga.cloud.R
 import org.prauga.cloud.core.model.SavedLocation
@@ -50,6 +54,56 @@ internal fun ExistingBackupSheet(
         modifier = modifier,
     )
 }
+
+/** The account holds several backups: pick the one to restore, or start this phone's own. */
+@Composable
+internal fun ChooseBackupSheet(
+    state: OnboardingUiState,
+    visible: Boolean,
+    onEvent: (OnboardingEvent) -> Unit,
+    onClose: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    PvotOnboardingSheet(
+        visible = visible,
+        title = stringResource(R.string.onboarding_choose_backup_title),
+        message =
+            stringResource(R.string.onboarding_choose_backup_message, state.locationName.orEmpty()),
+        icon = { StepIcon(R.drawable.ic_t_restore) },
+        primaryActionLabel = stringResource(R.string.onboarding_choose_backup_new),
+        onPrimaryAction = { onEvent(OnboardingEvent.StartSeparateBackup) },
+        primaryActionEnabled = !state.busy,
+        onDismissRequest = onClose,
+        modifier = modifier,
+    ) {
+        PvotListGroup(Modifier.fillMaxWidth()) {
+            state.backups.forEach { backup ->
+                item {
+                    PvotListRow(
+                        title = backupLabel(backup.folder),
+                        leading = {
+                            Icon(
+                                painterResource(R.drawable.ic_t_restore),
+                                contentDescription = null,
+                            )
+                        },
+                        enabled = !state.busy,
+                        onClick = { onEvent(OnboardingEvent.BackupPicked(backup.folder)) },
+                    )
+                }
+            }
+        }
+    }
+}
+
+/** "Pvot Cloud (Nord N10 5G)" reads as the phone's name; the shared folder as the shared backup. */
+@Composable
+private fun backupLabel(folder: String): String =
+    if (folder == SavedLocation.Cloud.DEFAULT_FOLDER) {
+        stringResource(R.string.onboarding_choose_backup_shared)
+    } else {
+        folder.removePrefix("${SavedLocation.Cloud.DEFAULT_FOLDER} (").removeSuffix(")")
+    }
 
 @Composable
 internal fun EnterPhraseSheet(

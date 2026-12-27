@@ -126,6 +126,10 @@
     <string name="onboarding_confirm_wrong">Some words don\'t match. Check your list and try again.</string>
     <string name="onboarding_categories_title">Choose what to back up</string>
     <string name="onboarding_categories_message">You can change this later.</string>
+    <string name="onboarding_choose_backup_title">Choose a backup</string>
+    <string name="onboarding_choose_backup_message">%1$s holds backups from more than one phone. Pick the one to restore here, or start a new backup for this phone.</string>
+    <string name="onboarding_choose_backup_shared">Shared backup</string>
+    <string name="onboarding_choose_backup_new">Start a new backup</string>
     <string name="onboarding_done_title">You\'re all set</string>
     <string name="onboarding_done_message">Backups will go to %1$s, encrypted with your recovery phrase.</string>
     <string name="onboarding_done">Done</string>

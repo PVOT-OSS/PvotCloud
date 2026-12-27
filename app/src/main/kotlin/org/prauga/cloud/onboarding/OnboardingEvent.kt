@@ -18,6 +18,8 @@ sealed interface OnboardingEvent {
 
     data class CloudPicked(val accountId: String) : OnboardingEvent
 
+    data class BackupPicked(val folder: String) : OnboardingEvent
+
     data object PhraseWritten : OnboardingEvent
 
     data object UseExistingBackup : OnboardingEvent
