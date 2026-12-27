@@ -4,23 +4,21 @@
 package org.prauga.cloud.home
 
 import android.os.Build
-import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
+import androidx.compose.foundation.lazy.LazyListScope
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.heading
-import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.font.FontWeight
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -28,8 +26,12 @@ import com.prauga.pvot.coreui.PvotErrorContent
 import com.prauga.pvot.coreui.PvotLoadingContent
 import com.prauga.pvot.coreui.UiState
 import com.prauga.pvot.designsystem.components.PvotScreen
+import com.prauga.pvot.designsystem.components.PvotScreenDefaults
+import com.prauga.pvot.designsystem.components.PvotScreenScaffold
 import com.prauga.pvot.designsystem.components.button.PvotButton
 import com.prauga.pvot.designsystem.components.list.PvotListGroup
+import com.prauga.pvot.designsystem.navigation.PvotTopBar
+import com.prauga.pvot.designsystem.navigation.rememberPvotTopBarCompact
 import com.prauga.pvot.designsystem.theme.PvotSpacing
 import java.time.Instant
 import org.prauga.cloud.R
@@ -148,8 +150,7 @@ private fun Overview(
     val running = data.running
     val accounts = data.accounts
     val setUp = overview.location != null && overview.recoveryPhraseSaved
-    PvotScreen(modifier.fillMaxSize()) {
-        item { Header(Modifier.fillMaxWidth()) }
+    HomeFrame(modifier.fillMaxSize()) {
         if (accounts.isEmpty()) {
             item { AddAccountGroup(actions.onAddAccount, Modifier.fillMaxWidth()) }
         }
@@ -162,7 +163,6 @@ private fun Overview(
                 )
             }
         }
-        item { StorageCard(overview, Modifier.fillMaxWidth()) }
         item { StatusCard(overview, running, Modifier.fillMaxWidth()) }
         if (!setUp) {
             item { WideButton(stringResource(R.string.home_set_up), onSetUp) }
@@ -270,22 +270,7 @@ private fun SettingsGroup(
                 onClick = if (overview.recoveryPhraseSaved) actions.onChangeLocation else null,
             )
         }
-        item { FoldersRow(overview, onEvent) }
         item { ScheduleRow(overview, onEvent) }
-        item {
-            ValueRow(
-                R.drawable.ic_t_puzzle,
-                R.string.home_connected_apps,
-                if (overview.connectedApps == 0) stringResource(R.string.home_value_none)
-                else
-                    pluralStringResource(
-                        R.plurals.home_apps,
-                        overview.connectedApps,
-                        overview.connectedApps,
-                    ),
-                onClick = actions.onOpenApps,
-            )
-        }
     }
 }
 
@@ -303,20 +288,30 @@ private fun AddAccountGroup(onAddAccount: () -> Unit, modifier: Modifier = Modif
     }
 }
 
+/** Home's frame: the app's large title over the phone's name, folding into a bar on scroll. */
 @Composable
-private fun Header(modifier: Modifier = Modifier) {
-    Column(modifier.padding(horizontal = PvotSpacing.S, vertical = PvotSpacing.M)) {
-        Text(
-            text = stringResource(R.string.app_name),
-            style = MaterialTheme.typography.headlineLarge,
-            fontWeight = FontWeight.Bold,
-            modifier = Modifier.semantics { heading() },
-        )
-        Text(
-            text = Build.MODEL,
-            style = MaterialTheme.typography.titleLarge,
-            fontWeight = FontWeight.SemiBold,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
+private fun HomeFrame(modifier: Modifier = Modifier, content: LazyListScope.() -> Unit) {
+    val state = rememberLazyListState()
+    val compact = rememberPvotTopBarCompact(state)
+    val bottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
+    PvotScreenScaffold(
+        modifier = modifier,
+        topBar = {
+            PvotTopBar(
+                title = stringResource(R.string.app_name),
+                subtitle = Build.MODEL,
+                compact = compact,
+            )
+        },
+    ) { padding ->
+        PvotScreen(
+            state = state,
+            contentPadding =
+                PvotScreenDefaults.contentPadding(
+                    top = padding.calculateTopPadding() + PvotSpacing.S,
+                    bottom = bottom + PvotSpacing.L,
+                ),
+            content = content,
         )
     }
 }

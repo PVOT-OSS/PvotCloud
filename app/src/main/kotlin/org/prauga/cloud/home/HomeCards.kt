@@ -3,14 +3,11 @@
 
 package org.prauga.cloud.home
 
-import android.os.Build
 import android.text.format.DateUtils
 import android.text.format.Formatter
 import androidx.annotation.DrawableRes
 import androidx.annotation.StringRes
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -20,20 +17,17 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
-import com.prauga.pvot.designsystem.components.PvotCard
 import com.prauga.pvot.designsystem.components.PvotStatus
 import com.prauga.pvot.designsystem.components.PvotStatusDot
 import com.prauga.pvot.designsystem.components.list.PvotListGroup
 import com.prauga.pvot.designsystem.components.list.PvotListRow
 import com.prauga.pvot.designsystem.components.progress.PvotLinearProgress
-import com.prauga.pvot.designsystem.components.progress.PvotProportionBar
 import com.prauga.pvot.designsystem.theme.PvotSpacing
 import java.time.Instant
 import org.prauga.cloud.R
@@ -42,49 +36,6 @@ import org.prauga.cloud.core.model.BackupOutcome
 import org.prauga.cloud.core.model.BackupOverview
 import org.prauga.cloud.core.model.CategoryStatus
 import org.prauga.cloud.core.model.RunProgress
-
-@Composable
-internal fun StorageCard(overview: BackupOverview, modifier: Modifier = Modifier) {
-    val context = LocalContext.current
-    val location = overview.location
-    PvotCard(modifier) {
-        Column(
-            modifier = Modifier.fillMaxWidth().padding(PvotSpacing.L),
-            verticalArrangement = Arrangement.spacedBy(PvotSpacing.S),
-        ) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(
-                    text = stringResource(R.string.home_backup_location),
-                    style = MaterialTheme.typography.titleMedium,
-                    modifier = Modifier.weight(1f),
-                )
-                val used = location?.usedBytes
-                val total = location?.totalBytes
-                Text(
-                    text =
-                        when {
-                            location == null -> stringResource(R.string.home_storage_none)
-                            used != null && total != null ->
-                                stringResource(
-                                    R.string.home_storage_used,
-                                    Formatter.formatShortFileSize(context, used),
-                                    Formatter.formatShortFileSize(context, total),
-                                )
-                            else -> location.name
-                        },
-                    style = MaterialTheme.typography.bodyLarge,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            }
-            val used = location?.usedBytes
-            val total = location?.totalBytes
-            val share =
-                if (used == null || total == null || total <= 0) 0f
-                else (used.toFloat() / total).coerceIn(0f, 1f)
-            PvotProportionBar(segments = listOf(share), modifier = Modifier.fillMaxWidth())
-        }
-    }
-}
 
 @Composable
 internal fun StatusCard(
@@ -103,7 +54,7 @@ internal fun StatusCard(
         }
     val supporting =
         when {
-            running == null -> stringResource(R.string.home_status_device, Build.MODEL)
+            running == null -> stringResource(R.string.home_status_device)
             running.totalFiles == 0 -> stringResource(R.string.home_status_preparing)
             else ->
                 pluralStringResource(

@@ -10,36 +10,12 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.res.painterResource
-import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import com.prauga.pvot.designsystem.components.PvotBottomSheet
 import com.prauga.pvot.designsystem.components.PvotSheetItem
 import org.prauga.cloud.R
 import org.prauga.cloud.core.model.BackupOverview
 import org.prauga.cloud.core.model.BackupSchedule
-
-@Composable
-internal fun FoldersRow(overview: BackupOverview, onEvent: (HomeEvent) -> Unit) {
-    var editing by rememberSaveable { mutableStateOf(false) }
-    FoldersSheet(
-        visible = editing,
-        overview = overview,
-        onEvent = onEvent,
-        onDismiss = { editing = false },
-    )
-    ValueRow(
-        R.drawable.ic_t_folder,
-        R.string.home_folders,
-        if (overview.folders.isEmpty()) stringResource(R.string.home_value_none)
-        else
-            pluralStringResource(
-                R.plurals.home_folders_count,
-                overview.folders.size,
-                overview.folders.size,
-            ),
-        onClick = { editing = true },
-    )
-}
 
 @Composable
 internal fun ScheduleRow(overview: BackupOverview, onEvent: (HomeEvent) -> Unit) {
