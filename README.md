@@ -14,6 +14,7 @@ with your 12-word recovery phrase. Apps can add their own data and sign-ins with
 [Pvot Cloud SDK](https://pvot-oss.github.io/developer/cloud/).
 
 To restore a backup on a computer, see [docs/restore-on-a-computer.md](docs/restore-on-a-computer.md).
+What the app protects and what it does not is in [docs/threat-model.md](docs/threat-model.md).
 
 Clone with `--recurse-submodules`; PvotLib is a submodule.
 
