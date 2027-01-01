@@ -6,7 +6,10 @@ plugins {
     alias(libs.plugins.pvot.android.compose)
     alias(libs.plugins.pvot.hilt)
     alias(libs.plugins.kotlin.serialization)
+    alias(libs.plugins.dependency.guard)
 }
+
+dependencyGuard { configuration("releaseRuntimeClasspath") { tree = true } }
 
 android {
     namespace = "org.prauga.cloud"
