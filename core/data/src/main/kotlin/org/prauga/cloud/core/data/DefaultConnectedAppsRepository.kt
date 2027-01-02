@@ -54,14 +54,17 @@ constructor(
     override val apps: Flow<List<ConnectedApp>> =
         combine(settings.settings, refreshes) { current, _ ->
                 val included = current.includedApps.map { it.packageName }.toSet()
-                discovery.agents().map { app ->
-                    ConnectedApp(
-                        packageName = app.packageName,
-                        label = app.label,
-                        included = app.packageName in included,
-                        lastBackup = current.appRecords[app.packageName],
-                    )
-                }
+                discovery
+                    .agents()
+                    .map { app ->
+                        ConnectedApp(
+                            packageName = app.packageName,
+                            label = app.label,
+                            included = app.packageName in included,
+                            lastBackup = current.appRecords[app.packageName],
+                        )
+                    }
+                    .withDistinctLabels()
             }
             .flowOn(ioDispatcher)
 
