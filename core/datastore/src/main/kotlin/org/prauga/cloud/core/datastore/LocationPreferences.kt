@@ -24,7 +24,7 @@ internal fun Preferences.readLocation(): SavedLocation? {
                 name,
                 this[LOCATION_FOLDER] ?: SavedLocation.Cloud.DEFAULT_FOLDER,
             )
-        uri != null -> SavedLocation.Folder(uri, name)
+        uri != null -> SavedLocation.Folder(uri, name, this[LOCATION_FOLDER])
         else -> null
     }
 }
@@ -35,7 +35,8 @@ internal fun MutablePreferences.writeLocation(location: SavedLocation) {
         is SavedLocation.Folder -> {
             this[LOCATION_URI] = location.uri
             remove(LOCATION_ACCOUNT)
-            remove(LOCATION_FOLDER)
+            val folder = location.folder
+            if (folder == null) remove(LOCATION_FOLDER) else this[LOCATION_FOLDER] = folder
         }
         is SavedLocation.Cloud -> {
             this[LOCATION_ACCOUNT] = location.accountId

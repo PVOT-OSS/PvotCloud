@@ -190,9 +190,7 @@ constructor(
         if (BackupCategory.FOLDERS !in current.categories || chosen.isEmpty()) return null
         val tally = FolderTally()
         val backupFolder =
-            (current.location as? SavedLocation.Folder)?.let {
-                SafDocumentTree(context.contentResolver, Uri.parse(it.uri)).rootId
-            }
+            (current.location as? SavedLocation.Folder)?.let { backends.folderTree(it).rootId }
         roots +=
             FolderSource.tree(
                 chosen.map {

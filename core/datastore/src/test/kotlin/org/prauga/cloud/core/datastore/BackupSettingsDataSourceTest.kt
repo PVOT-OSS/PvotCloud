@@ -139,4 +139,21 @@ class BackupSettingsDataSourceTest {
             assertThat(settings.appRecords["org.example.vault"]?.detail)
                 .isEqualTo("the app stopped")
         }
+
+    @Test
+    fun aFolderKeepsItsSeparateBackupFolder() =
+        runTest(UnconfinedTestDispatcher()) {
+            val testSubject = testSubject(this)
+            val separate =
+                SavedLocation.Folder("content://tree/usb", "USB", "Pvot Cloud (Pixel 6a)")
+            val plain = SavedLocation.Folder("content://tree/usb", "USB")
+
+            testSubject.setLocation(separate)
+            val withFolder = testSubject.settings.first().location
+            testSubject.setLocation(plain)
+            val withoutFolder = testSubject.settings.first().location
+
+            assertThat(withFolder).isEqualTo(separate)
+            assertThat(withoutFolder).isEqualTo(plain)
+        }
 }

@@ -20,9 +20,18 @@ constructor(
 ) {
     suspend fun forLocation(location: SavedLocation): Backend? =
         when (location) {
-            is SavedLocation.Folder ->
-                SafBackend(SafDocumentTree(context.contentResolver, Uri.parse(location.uri)))
+            is SavedLocation.Folder -> SafBackend(folderTree(location))
             is SavedLocation.Cloud ->
                 accountClients.backupBackend(location.accountId, location.folder)
         }
+
+    /** The backup's folder inside the granted tree, made when a separate backup first uses it. */
+    fun folderTree(location: SavedLocation.Folder): SafDocumentTree {
+        val tree = SafDocumentTree(context.contentResolver, Uri.parse(location.uri))
+        val name = location.folder ?: return tree
+        val id =
+            tree.children(tree.rootId).firstOrNull { it.isDirectory && it.name == name }?.id
+                ?: tree.createDirectory(tree.rootId, name)
+        return SafDocumentTree(context.contentResolver, Uri.parse(location.uri), id)
+    }
 }
