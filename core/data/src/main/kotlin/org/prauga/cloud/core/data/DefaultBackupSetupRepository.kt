@@ -27,6 +27,7 @@ import org.prauga.cloud.repo.Repository
 import org.prauga.cloud.repo.RepositoryException
 import org.prauga.cloud.repo.RepositoryLayout
 import org.prauga.cloud.repo.ZstdCompressor
+import org.prauga.cloud.storage.SafDocumentTree
 
 class DefaultBackupSetupRepository
 @Inject
@@ -103,27 +104,56 @@ constructor(
             }
         }
 
-    override suspend fun cloudBackups(location: SavedLocation.Cloud): List<SavedLocation.Cloud> {
-        val listed =
-            accountClients.forAccount(location.accountId)?.let { client ->
-                withContext(ioDispatcher) { client.storageBreakdown() } as? ProviderResult.Success
+    override suspend fun backups(location: SavedLocation): List<SavedLocation> {
+        val folders = backupFolders(location)
+        val candidates =
+            when (location) {
+                is SavedLocation.Cloud -> folders.map { location.copy(folder = it) }
+                is SavedLocation.Folder ->
+                    listOf(location.copy(folder = null)) +
+                        folders.map { location.copy(folder = it) }
             }
-        val shared = SavedLocation.Cloud.DEFAULT_FOLDER
-        return listed
-            ?.value
-            .orEmpty()
-            .filter { it.isFolder && (it.name == shared || isPhoneFolder(it.name)) }
-            .map { it.name }
-            .sortedWith(compareBy({ it != shared }, { it }))
-            .map { location.copy(folder = it) }
-            .filter { findBackup(it) == BackupCheck.FOUND }
+        return candidates.filter { findBackup(it) == BackupCheck.FOUND }
     }
 
-    private fun isPhoneFolder(name: String): Boolean =
-        name.startsWith("${SavedLocation.Cloud.DEFAULT_FOLDER} (") && name.endsWith(")")
+    /** Top-level folders at [location] named like backups, the shared one first. */
+    private suspend fun backupFolders(location: SavedLocation): List<String> {
+        val names =
+            when (location) {
+                is SavedLocation.Cloud -> {
+                    val listed =
+                        accountClients.forAccount(location.accountId)?.let { client ->
+                            withContext(ioDispatcher) { client.storageBreakdown() }
+                                as? ProviderResult.Success
+                        }
+                    listed?.value.orEmpty().filter { it.isFolder }.map { it.name }
+                }
+                is SavedLocation.Folder ->
+                    withContext(ioDispatcher) {
+                        try {
+                            val tree =
+                                SafDocumentTree(context.contentResolver, Uri.parse(location.uri))
+                            tree.children(tree.rootId).filter { it.isDirectory }.map { it.name }
+                        } catch (_: IOException) {
+                            emptyList()
+                        } catch (_: SecurityException) {
+                            emptyList()
+                        }
+                    }
+            }
+        return names
+            .filter { it == SavedLocation.SHARED_FOLDER || SavedLocation.isPhoneFolder(it) }
+            .sortedWith(compareBy({ it != SavedLocation.SHARED_FOLDER }, { it }))
+    }
 
-    override suspend fun chooseSeparateBackup(location: SavedLocation.Cloud): SavedLocation.Cloud =
-        location.copy(folder = "${SavedLocation.Cloud.DEFAULT_FOLDER} (${Build.MODEL})").also {
-            dataSource.setLocation(it)
-        }
+    override suspend fun chooseSeparateBackup(location: SavedLocation): SavedLocation {
+        val folder = SavedLocation.phoneFolder(Build.MODEL)
+        val separate =
+            when (location) {
+                is SavedLocation.Cloud -> location.copy(folder = folder)
+                is SavedLocation.Folder -> location.copy(folder = folder)
+            }
+        dataSource.setLocation(separate)
+        return separate
+    }
 }

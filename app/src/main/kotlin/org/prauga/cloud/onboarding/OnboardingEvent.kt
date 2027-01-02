@@ -4,6 +4,7 @@
 package org.prauga.cloud.onboarding
 
 import org.prauga.cloud.core.model.BackupCategory
+import org.prauga.cloud.core.model.SavedLocation
 
 sealed interface OnboardingEvent {
     data object Start : OnboardingEvent
@@ -18,7 +19,7 @@ sealed interface OnboardingEvent {
 
     data class CloudPicked(val accountId: String) : OnboardingEvent
 
-    data class BackupPicked(val folder: String) : OnboardingEvent
+    data class BackupPicked(val location: SavedLocation) : OnboardingEvent
 
     data object PhraseWritten : OnboardingEvent
 

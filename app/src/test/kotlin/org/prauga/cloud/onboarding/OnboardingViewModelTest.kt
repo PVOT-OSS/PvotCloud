@@ -87,22 +87,40 @@ class OnboardingViewModelTest {
                 else -> PhraseCheck.WRONG
             }
 
-        override suspend fun cloudBackups(location: SavedLocation.Cloud) =
-            backups.keys
-                .filter { it.startsWith("${location.accountId}/") }
-                .map { location.copy(folder = it.substringAfter('/')) }
-                .sortedWith(compareBy({ it.folder != "Pvot Cloud" }, { it.folder }))
-
-        override suspend fun chooseSeparateBackup(location: SavedLocation.Cloud) =
-            location.copy(folder = "Pvot Cloud (Phone)").also {
-                stored.value = stored.value.copy(location = it)
+        override suspend fun backups(location: SavedLocation): List<SavedLocation> {
+            val prefix =
+                when (location) {
+                    is SavedLocation.Cloud -> "${location.accountId}/"
+                    is SavedLocation.Folder -> "${location.uri}/"
+                }
+            val nested =
+                backups.keys
+                    .filter { it.startsWith(prefix) }
+                    .map { it.removePrefix(prefix) }
+                    .sortedWith(compareBy({ it != "Pvot Cloud" }, { it }))
+            return when (location) {
+                is SavedLocation.Cloud -> nested.map { location.copy(folder = it) }
+                is SavedLocation.Folder ->
+                    listOfNotNull(location.copy(folder = null).takeIf { location.uri in backups }) +
+                        nested.map { location.copy(folder = it) }
             }
+        }
+
+        override suspend fun chooseSeparateBackup(location: SavedLocation): SavedLocation {
+            val separate =
+                when (location) {
+                    is SavedLocation.Cloud -> location.copy(folder = "Pvot Cloud (Phone)")
+                    is SavedLocation.Folder -> location.copy(folder = "Pvot Cloud (Phone)")
+                }
+            stored.value = stored.value.copy(location = separate)
+            return separate
+        }
 
         private val SavedLocation.key: String
             get() =
                 when (this) {
                     is SavedLocation.Cloud -> "$accountId/$folder"
-                    is SavedLocation.Folder -> uri
+                    is SavedLocation.Folder -> if (folder == null) uri else "$uri/$folder"
                 }
     }
 
@@ -286,10 +304,14 @@ class OnboardingViewModelTest {
         testSubject.onEvent(OnboardingEvent.CloudPicked("acc"))
 
         assertThat(state.step).isEqualTo(OnboardingStep.CHOOSE_BACKUP)
-        assertThat(state.backups.map { it.folder })
+        assertThat(state.backups.map { (it as SavedLocation.Cloud).folder })
             .isEqualTo(listOf("Pvot Cloud", "Pvot Cloud (Nord N10 5G)"))
 
-        testSubject.onEvent(OnboardingEvent.BackupPicked("Pvot Cloud (Nord N10 5G)"))
+        testSubject.onEvent(
+            OnboardingEvent.BackupPicked(
+                SavedLocation.Cloud("acc", "jane@murena.io", "Pvot Cloud (Nord N10 5G)")
+            )
+        )
         assertThat(state.step).isEqualTo(OnboardingStep.EXISTING)
         testSubject.onEvent(OnboardingEvent.UseExistingBackup)
         testSubject.onEvent(OnboardingEvent.PhraseInput(nord.joinToString(" ")))
@@ -372,5 +394,51 @@ class OnboardingViewModelTest {
             assertThat(it.options.distinct()).hasSize(4)
             assertThat(it.options).contains(words[it.position])
         }
+    }
+
+    @Test
+    fun aFolderWithTwoPhonesBackups_letsANewPhonePickOne() {
+        setup.backups["usb"] = RecoveryPhrase.generate()
+        setup.backups["usb/Pvot Cloud (Pixel 9)"] = RecoveryPhrase.generate()
+        val shared = SavedLocation.Folder("usb", "SanDisk")
+        val pixel9 = SavedLocation.Folder("usb", "SanDisk", "Pvot Cloud (Pixel 9)")
+
+        testSubject.onEvent(OnboardingEvent.Continue)
+        testSubject.onEvent(OnboardingEvent.LocationPicked("usb"))
+        val listed = state.backups
+        val listedStep = state.step
+        testSubject.onEvent(OnboardingEvent.BackupPicked(pixel9))
+
+        assertThat(listedStep).isEqualTo(OnboardingStep.CHOOSE_BACKUP)
+        assertThat(listed).isEqualTo(listOf(shared, pixel9))
+        assertThat(state.step).isEqualTo(OnboardingStep.EXISTING)
+        assertThat(setup.stored.value.location).isEqualTo(pixel9)
+    }
+
+    @Test
+    fun aFolderWithABackup_offersASeparateBackupForThisPhone() {
+        setup.backups["usb"] = RecoveryPhrase.generate()
+
+        testSubject.onEvent(OnboardingEvent.Continue)
+        testSubject.onEvent(OnboardingEvent.LocationPicked("usb"))
+        val existingStep = state.step
+        testSubject.onEvent(OnboardingEvent.StartSeparateBackup)
+
+        assertThat(existingStep).isEqualTo(OnboardingStep.EXISTING)
+        assertThat(state.step).isEqualTo(OnboardingStep.PHRASE)
+        assertThat(setup.stored.value.location)
+            .isEqualTo(SavedLocation.Folder("usb", "SanDisk", "Pvot Cloud (Phone)"))
+    }
+
+    @Test
+    fun aFolderHoldingOnlyAnotherPhonesBackup_offersIt() {
+        setup.backups["usb/Pvot Cloud (Pixel 9)"] = RecoveryPhrase.generate()
+
+        testSubject.onEvent(OnboardingEvent.Continue)
+        testSubject.onEvent(OnboardingEvent.LocationPicked("usb"))
+
+        assertThat(state.step).isEqualTo(OnboardingStep.CHOOSE_BACKUP)
+        assertThat(state.backups)
+            .isEqualTo(listOf(SavedLocation.Folder("usb", "SanDisk", "Pvot Cloud (Pixel 9)")))
     }
 }

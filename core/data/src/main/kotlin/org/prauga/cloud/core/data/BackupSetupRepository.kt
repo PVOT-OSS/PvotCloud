@@ -26,12 +26,13 @@ interface BackupSetupRepository {
     suspend fun findBackup(location: SavedLocation): BackupCheck
 
     /**
-     * The backups in [location]'s account: the shared folder and each phone's own ("Pvot Cloud
-     * (phone)"), only those that hold a backup, shared one first.
+     * The backups at [location]: the shared one and each phone's own ("Pvot Cloud (phone)"), only
+     * those that hold a backup, shared one first. For a folder, the shared one is the folder
+     * itself.
      */
-    suspend fun cloudBackups(location: SavedLocation.Cloud): List<SavedLocation.Cloud>
+    suspend fun backups(location: SavedLocation): List<SavedLocation>
 
     suspend fun checkPhrase(location: SavedLocation, words: List<String>): PhraseCheck
 
-    suspend fun chooseSeparateBackup(location: SavedLocation.Cloud): SavedLocation.Cloud
+    suspend fun chooseSeparateBackup(location: SavedLocation): SavedLocation
 }

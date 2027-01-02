@@ -42,14 +42,9 @@ internal fun ExistingBackupSheet(
         primaryActionLabel = stringResource(R.string.onboarding_existing_enter),
         onPrimaryAction = { onEvent(OnboardingEvent.UseExistingBackup) },
         primaryActionEnabled = !state.busy,
-        secondaryActionLabel =
-            if (cloud) stringResource(R.string.onboarding_existing_separate) else null,
+        secondaryActionLabel = stringResource(R.string.onboarding_existing_separate),
         onSecondaryAction =
-            if (cloud && !state.busy) {
-                { onEvent(OnboardingEvent.StartSeparateBackup) }
-            } else {
-                null
-            },
+            if (state.busy) null else ({ onEvent(OnboardingEvent.StartSeparateBackup) }),
         onDismissRequest = onClose,
         modifier = modifier,
     ) {
@@ -86,7 +81,7 @@ internal fun ChooseBackupSheet(
             state.backups.forEach { backup ->
                 item {
                     PvotListRow(
-                        title = backupLabel(backup.folder),
+                        title = backupLabel(backup),
                         leading = {
                             Icon(
                                 painterResource(R.drawable.ic_t_restore),
@@ -94,7 +89,7 @@ internal fun ChooseBackupSheet(
                             )
                         },
                         enabled = !state.busy,
-                        onClick = { onEvent(OnboardingEvent.BackupPicked(backup.folder)) },
+                        onClick = { onEvent(OnboardingEvent.BackupPicked(backup)) },
                     )
                 }
             }
@@ -104,12 +99,18 @@ internal fun ChooseBackupSheet(
 
 /** "Pvot Cloud (Nord N10 5G)" reads as the phone's name; the shared folder as the shared backup. */
 @Composable
-private fun backupLabel(folder: String): String =
-    if (folder == SavedLocation.Cloud.DEFAULT_FOLDER) {
+private fun backupLabel(backup: SavedLocation): String {
+    val folder =
+        when (backup) {
+            is SavedLocation.Cloud -> backup.folder
+            is SavedLocation.Folder -> backup.folder
+        }
+    return if (folder == null || !SavedLocation.isPhoneFolder(folder)) {
         stringResource(R.string.onboarding_choose_backup_shared)
     } else {
-        folder.removePrefix("${SavedLocation.Cloud.DEFAULT_FOLDER} (").removeSuffix(")")
+        folder.removePrefix("${SavedLocation.SHARED_FOLDER} (").removeSuffix(")")
     }
+}
 
 @Composable
 internal fun EnterPhraseSheet(

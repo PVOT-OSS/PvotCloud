@@ -105,7 +105,7 @@
     <string name="onboarding_location_failed">Pvot Cloud can\'t use that folder. Choose another one.</string>
     <string name="onboarding_existing_title">There\'s already a backup here</string>
     <string name="onboarding_existing_message_cloud">Another phone already backs up to %1$s. Enter its recovery phrase to keep both phones in the same backup, or keep a separate backup for this phone.</string>
-    <string name="onboarding_existing_message_folder">%1$s already holds a backup. Enter its recovery phrase to keep backing up there, or go back and choose another folder.</string>
+    <string name="onboarding_existing_message_folder">%1$s already holds a backup. Enter its recovery phrase to keep both phones in the same backup, or keep a separate backup for this phone in the same folder.</string>
     <string name="onboarding_existing_enter">Enter recovery phrase</string>
     <string name="onboarding_existing_separate">Separate backup for this phone</string>
     <string name="onboarding_enter_title">Enter the recovery phrase</string>

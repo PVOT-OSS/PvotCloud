@@ -69,8 +69,8 @@ internal constructor(
             OnboardingEvent.Continue ->
                 mutableState.update { it.copy(step = OnboardingStep.LOCATION) }
             is OnboardingEvent.LocationPicked ->
-                event.treeUri?.let { uri -> choose { setup.chooseLocation(uri) } }
-            is OnboardingEvent.CloudPicked -> pickCloud(event.accountId)
+                event.treeUri?.let { uri -> pick { setup.chooseLocation(uri) } }
+            is OnboardingEvent.CloudPicked -> pick { setup.chooseCloud(event.accountId) }
             is OnboardingEvent.BackupPicked,
             OnboardingEvent.UseExistingBackup,
             OnboardingEvent.StartSeparateBackup,
@@ -119,12 +119,10 @@ internal constructor(
                 }
             OnboardingEvent.StartSeparateBackup -> startSeparateBackup()
             is OnboardingEvent.BackupPicked -> {
-                val chosen = mutableState.value.chosen as? SavedLocation.Cloud ?: return
-                val location = chosen.copy(folder = event.folder)
                 mutableState.update { it.copy(busy = true) }
                 checking = viewModelScope.launch {
-                    setup.useLocation(location)
-                    arrive(location)
+                    setup.useLocation(event.location)
+                    arrive(event.location)
                 }
             }
             is OnboardingEvent.PhraseInput ->
@@ -133,18 +131,6 @@ internal constructor(
                 }
             OnboardingEvent.SubmitPhrase -> submitPhrase()
             else -> Unit
-        }
-    }
-
-    private fun choose(pick: suspend () -> SavedLocation?) {
-        mutableState.update { it.copy(busy = true, locationFailed = false) }
-        checking = viewModelScope.launch {
-            val location = pick()
-            if (location == null) {
-                mutableState.update { it.copy(busy = false, locationFailed = true) }
-            } else {
-                arrive(location)
-            }
         }
     }
 
@@ -217,18 +203,18 @@ internal constructor(
         }
     }
 
-    // An account can hold the shared backup and phones' own; a new phone picks which to restore.
-    private fun pickCloud(accountId: String) {
+    // A folder or account can hold the shared backup and phones' own; a new phone picks which.
+    private fun pick(choose: suspend () -> SavedLocation?) {
         mutableState.update { it.copy(busy = true, locationFailed = false) }
         checking = viewModelScope.launch {
-            val location = setup.chooseCloud(accountId) as? SavedLocation.Cloud
+            val location = choose()
             val backups =
                 if (location == null || mutableState.value.moving) emptyList()
-                else setup.cloudBackups(location)
+                else setup.backups(location)
             when {
                 location == null ->
                     mutableState.update { it.copy(busy = false, locationFailed = true) }
-                backups.size > 1 ->
+                backups.any { it != location } ->
                     mutableState.update {
                         it.copy(
                             busy = false,
@@ -244,7 +230,7 @@ internal constructor(
     }
 
     private fun startSeparateBackup() {
-        val chosen = mutableState.value.chosen as? SavedLocation.Cloud ?: return
+        val chosen = mutableState.value.chosen ?: return
         mutableState.update { it.copy(busy = true) }
         checking = viewModelScope.launch { arrive(setup.chooseSeparateBackup(chosen)) }
     }
